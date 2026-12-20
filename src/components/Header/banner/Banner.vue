@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import cfg from 'blog.config'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AACanvas from '@/components/AACanvas/index.vue'
+import { bannerStore, hydrateBannerPrefs } from '@/store/bannerStore'
 
 const props = defineProps<{
   /** 页面标题 */
@@ -11,65 +13,90 @@ const props = defineProps<{
   base: string
 }>()
 
+const defaultShowBadApple = Boolean(cfg.PageDefaultSettings.banner?.showBadApple)
+const mounted = ref(false)
+const showBadApple = computed(() => (mounted.value ? bannerStore.mode === 'aa' : defaultShowBadApple))
 const active = ref(0)
 const bannerEl = ref<HTMLElement | null>(null)
 const resolved = ref<string[]>([])
 
 let timer: ReturnType<typeof setInterval> | null = null
+let imagesPreloaded = false
 
 function resolve(src: string) {
   return /^https?:/i.test(src) || src.startsWith('//') ? src : `${props.base}${src}`
 }
 
-onMounted(() => {
-  resolved.value = props.images.map(resolve)
-  // 预载全部图片,避免切换时闪烁
-  for (const src of resolved.value) {
-    const img = new Image()
-    img.src = src
+function stopImageCarousel() {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
   }
+}
+
+function startImageCarousel() {
+  if (!resolved.value.length)
+    resolved.value = props.images.map(resolve)
+
+  if (!imagesPreloaded) {
+    imagesPreloaded = true
+    // 预载全部图片,避免切换时闪烁
+    for (const src of resolved.value) {
+      const img = new Image()
+      img.src = src
+    }
+  }
+
   // ~5s 切换
-  if (resolved.value.length > 1) {
+  if (resolved.value.length > 1 && !timer) {
     timer = setInterval(() => {
       active.value = (active.value + 1) % resolved.value.length
     }, 5000)
   }
+}
+
+watch(() => bannerStore.mode, (mode) => {
+  if (mode === 'image')
+    startImageCarousel()
+  else
+    stopImageCarousel()
+})
+
+onMounted(() => {
+  hydrateBannerPrefs()
+  bannerStore.hasBanner = true
+  mounted.value = true
+  if (bannerStore.mode === 'image')
+    startImageCarousel()
 })
 
 onBeforeUnmount(() => {
-  if (timer)
-    clearInterval(timer)
+  bannerStore.hasBanner = false
+  stopImageCarousel()
 })
-
-// 点击向下箭头 → 平滑滚动到内容区(下一个兄弟元素;无则按 banner 高度)
-function scrollToContent() {
-  const el = bannerEl.value?.nextElementSibling
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth' })
-  }
-  else {
-    window.scrollTo({ top: bannerEl.value?.offsetHeight ?? 0, behavior: 'smooth' })
-  }
-}
 </script>
 
 <template>
   <div
     ref="bannerEl"
     class="banner"
-    :class="{ 'banner--empty': !resolved.length }"
+    :class="{ 'banner--empty': !showBadApple && !resolved.length }"
   >
     <!-- 渐变兜底层:图片加载前/缺省回退都可见 -->
     <div class="banner__gradient" aria-hidden="true"></div>
 
-    <div
-      v-for="(src, i) in resolved"
-      :key="src"
-      class="banner__slide"
-      :class="{ 'is-active': i === active }"
-      :style="{ backgroundImage: `url(${src})` }"
-      aria-hidden="true"
-    ></div>
+    <AACanvas v-if="showBadApple" :base="base" />
+
+    <template v-else>
+      <div
+        v-for="(src, i) in resolved"
+        :key="src"
+        class="banner__slide"
+        :class="{ 'is-active': i === active }"
+        :style="{ backgroundImage: `url(${src})` }"
+        aria-hidden="true"
+      ></div>
+    </template>
 
     <div class="banner__content">
       <h1 class="banner__title">
@@ -198,7 +225,7 @@ function scrollToContent() {
     font-size: 2.25rem;
     font-weight: 700;
     letter-spacing: 0.05em;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75), 0 0 24px rgba(0, 0, 0, 0.55);
   }
 
   .banner__waves {

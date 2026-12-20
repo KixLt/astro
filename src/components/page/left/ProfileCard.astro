@@ -20,14 +20,20 @@ const { name, introduction, avatar, links, base } = Astro.props
 <div class="profile-card">
   {
     avatar && (
-      <img
-        class="profile-card__avatar"
-        src={`${base}${avatar}`}
-        alt={name}
-        width="96"
-        height="96"
-        loading="lazy"
-      />
+      <a
+        class="profile-card__avatar-link"
+        href={`${base}/about`}
+        aria-label={name}
+      >
+        <img
+          class="profile-card__avatar"
+          src={`${base}${avatar}`}
+          alt={name}
+          width="96"
+          height="96"
+          loading="lazy"
+        />
+      </a>
     )
   }
 
@@ -66,13 +72,19 @@ const { name, introduction, avatar, links, base } = Astro.props
     padding: 1.5rem 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
-    border: 1px solid var(--border-default);
     background-color: var(--background-card);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16),
-      0 2px 10px 0 rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-card);
+  }
+
+  .profile-card__avatar-link {
+    display: inline-flex;
+    padding: 0;
+    border-radius: 50%;
+    cursor: pointer;
   }
 
   .profile-card__avatar {
+    display: block;
     width: 6rem;
     height: 6rem;
     border-radius: 50%;

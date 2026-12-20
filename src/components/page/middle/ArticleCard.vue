@@ -1,24 +1,8 @@
 <script setup lang="ts">
+import type { PostMeta } from '@/types/post'
 import cfg from 'blog.config'
 import { computed } from 'vue'
-
-/**
- * 与 src/types/post.ts(Agent 1)结构一致的本地类型;
- * Agent 1 就位后按结构兼容直接使用。
- */
-interface PostMeta {
-  slug: string
-  title: string
-  description: string
-  /** ISO 日期字符串 */
-  date: string
-  updatedDate?: string
-  tags: string[]
-  category?: string
-  cover?: string
-  minutes: number
-  words: number
-}
+import SvgIcon from '@/components/icons/SvgIcon.vue'
 
 const props = withDefaults(defineProps<{
   post: PostMeta
@@ -85,18 +69,7 @@ function formatDate(iso: string) {
     >
       <span class="article-card__mask" aria-hidden="true"></span>
       <span class="article-card__chevron" aria-hidden="true">
-        <svg
-          viewBox="0 0 24 24"
-          width="40"
-          height="40"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
+        <SvgIcon name="chevron-right" :size="40" />
       </span>
       <img :src="coverSrc" :alt="post.title" loading="lazy" />
     </a>
@@ -107,19 +80,7 @@ function formatDate(iso: string) {
       :href="href"
       :aria-label="`${cfg.WebsiteSettings.text.enterPost}:${post.title}`"
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="24"
-        height="24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m9 18 6-6-6-6" />
-      </svg>
+      <SvgIcon name="chevron-right" :size="24" />
     </a>
   </div>
 </template>
@@ -132,15 +93,12 @@ function formatDate(iso: string) {
     padding: 1.25rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
-    border: 1px solid var(--border-default);
     background-color: var(--background-card);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16),
-      0 2px 10px 0 rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-card);
     transition: box-shadow 0.3s ease;
 
     &:hover {
-      box-shadow: 0 4px 10px 0 rgba(0, 0, 0, 0.2),
-        0 4px 20px 0 rgba(0, 0, 0, 0.16);
+      box-shadow: var(--shadow-card-hover);
     }
 
     // 加载入场:复用全局 fadeInUp,按 index 错峰

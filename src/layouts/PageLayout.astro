@@ -1,0 +1,90 @@
+---
+import cfg from 'blog.config'
+import Footer from '@/components/Footer/index.astro'
+import Banner from '@/components/Header/banner/Banner.vue'
+import Navbar from '@/components/Header/nav/Navbar.vue'
+import LeftBottomMenu from '@/components/LeftBottomMenu/index.astro'
+import BaseLayout from './BaseLayout.astro'
+
+export interface Props {
+  /** 页面标题,会与网站标题拼接 */
+  title?: string
+  /** 页面描述 */
+  description?: string
+  /** 隐藏顶部导航 */
+  hideNav?: boolean
+  /** 隐藏 Banner */
+  hideBanner?: boolean
+  /** Banner 标题覆盖 */
+  bannerTitle?: string
+  /** Banner 背景图列表覆盖 */
+  bannerImages?: string[]
+}
+
+const {
+  title,
+  description,
+  hideNav = false,
+  hideBanner = false,
+  bannerTitle,
+  bannerImages,
+} = Astro.props
+
+const { base } = cfg.WebsiteSettings
+const navLinks = [
+  { text: cfg.WebsiteSettings.text.home, href: `${base}/blog` },
+  { text: cfg.WebsiteSettings.text.blog, href: `${base}/page` },
+  { text: cfg.WebsiteSettings.text.archive, href: `${base}/archive` },
+  { text: cfg.WebsiteSettings.text.about, href: `${base}/about` },
+]
+const banner = {
+  title: bannerTitle ?? cfg.WebsiteSettings.title,
+  images: bannerImages ?? cfg.PageDefaultSettings.banner?.images ?? [],
+}
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="page-shell__sentinel" aria-hidden="true"></div>
+  <div class="page-shell__sentinel page-shell__sentinel--hide" aria-hidden="true"></div>
+  {!hideNav && (
+    <slot name="nav">
+      <Navbar
+        client:load
+        title={cfg.WebsiteSettings.title}
+        base={base}
+        currentPath={Astro.url.pathname}
+        links={navLinks}
+      />
+    </slot>
+  )}
+  {!hideBanner && (
+    <slot name="banner">
+      <Banner client:load title={banner.title} images={banner.images} base={base} />
+    </slot>
+  )}
+  <main class="page-shell__main">
+    <slot />
+  </main>
+  <LeftBottomMenu components={['BackToTop']} />
+  <Footer content={cfg.PageDefaultSettings.footer?.content ?? []} />
+  <style>
+    .page-shell__sentinel {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
+    .page-shell__sentinel--hide {
+      height: 40px;
+    }
+
+    .page-shell__main {
+      width: 100vw;
+      min-height: 70vh;
+      background-color: var(--background-default);
+    }
+  </style>
+</BaseLayout>

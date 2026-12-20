@@ -13,7 +13,6 @@ export interface PostMeta {
   cover?: string
   /** 阅读时间(分钟) */
   minutes: number
-  /** 字数 */
   words: number
 }
 
@@ -22,4 +21,16 @@ export interface Heading {
   depth: number
   slug: string
   text: string
+}
+
+/** 标签 / 分类统计项 */
+export interface TaxonomyItem {
+  name: string
+  count: number
+}
+
+/** 归档按年分组项 */
+export interface YearPostGroup {
+  year: number
+  posts: PostMeta[]
 }

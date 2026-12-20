@@ -1,19 +1,17 @@
 ---
-import type { CollectionEntry } from 'astro:content'
-import type { PostMeta } from '@/types/post.ts'
 import { getCollection, render } from 'astro:content'
 import cfg from 'blog.config'
 import CommentPlaceholder from '@/components/common/CommentPlaceholder.astro'
 import Copyright from '@/components/common/Copyright.astro'
 import GridShell from '@/components/layout/GridShell.astro'
-import PageShell from '@/components/layout/PageShell.astro'
 import ProfileCard from '@/components/page/left/ProfileCard.astro'
 import TagList from '@/components/page/left/TagList.vue'
 import Toc from '@/components/page/left/Toc.vue'
 import Breadcrumb from '@/components/page/middle/Breadcrumb.astro'
 import CategoryList from '@/components/page/right/CategoryList.vue'
 import PrevNext from '@/components/page/right/PrevNext.astro'
-import { getCoverImage } from '@/utils/cover.ts'
+import PageLayout from '@/layouts/PageLayout.astro'
+import { getSortedBlogEntries, getTaxonomyCounts, toPostMeta } from '@/utils/post'
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog')
@@ -23,8 +21,7 @@ export async function getStaticPaths() {
 const { base } = cfg.WebsiteSettings
 const { slug } = Astro.params
 
-const allPosts = (await getCollection('blog'))
-  .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
+const allPosts = await getSortedBlogEntries()
 
 const entry = allPosts.find(post => post.id === slug)
 if (!entry)
@@ -38,47 +35,16 @@ const index = allPosts.findIndex(item => item.id === slug)
 const prev = index > 0 ? toPostMeta(allPosts[index - 1]) : undefined
 const next = index < allPosts.length - 1 ? toPostMeta(allPosts[index + 1]) : undefined
 
-const tagCounts = new Map<string, number>()
-const categoryCounts = new Map<string, number>()
-for (const item of allPosts) {
-  for (const tag of item.data.tags)
-    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
-
-  if (item.data.category)
-    categoryCounts.set(item.data.category, (categoryCounts.get(item.data.category) ?? 0) + 1)
-}
-
-const tags = [...tagCounts.entries()]
-  .map(([name, count]) => ({ name, count }))
-  .sort((a, b) => a.name.localeCompare(b.name))
-const categories = [...categoryCounts.entries()]
-  .map(([name, count]) => ({ name, count }))
-  .sort((a, b) => a.name.localeCompare(b.name))
+const { tags, categories } = getTaxonomyCounts(allPosts.map(item => item.data))
 
 const dateText = entry.data.pubDate.toLocaleDateString('zh-CN', {
   year: 'numeric',
   month: 'long',
   day: 'numeric',
 })
-
-function toPostMeta(item: CollectionEntry<'blog'>): PostMeta {
-  const chars = (item.body ?? '').replace(/\s+/g, '').length
-  return {
-    slug: item.id,
-    title: item.data.title,
-    description: item.data.description,
-    date: item.data.pubDate.toISOString(),
-    updatedDate: item.data.updatedDate?.toISOString(),
-    tags: item.data.tags,
-    category: item.data.category,
-    cover: getCoverImage(item),
-    minutes: Math.max(1, Math.ceil(chars / 400)),
-    words: chars,
-  }
-}
 ---
 
-<PageShell title={entry.data.title}>
+<PageLayout title={entry.data.title}>
   <GridShell>
     <Fragment slot="left">
       <ProfileCard
@@ -119,9 +85,24 @@ function toPostMeta(item: CollectionEntry<'blog'>): PostMeta {
           <span>{cfg.WebsiteSettings.text.readingTime.replace('{minutes}', String(post.minutes))}</span>
           <span>{cfg.WebsiteSettings.text.wordCount.replace('{words}', String(post.words))}</span>
         </div>
-        <div class="post__content prose">
+        <div class="post__content prose" data-sse-slug={entry.id} data-sse-base={base}>
           <Content />
         </div>
+        <script is:inline>
+          ;(() => {
+            if (window.location.hash)
+              return
+            const el = document.querySelector('.post__content[data-sse-slug]')
+            if (!el)
+              return
+            el.setAttribute('data-sse-state', 'pending')
+            // 兜底防白屏：若脚本加载异常，1.5s 后恢复展示 SSR 原文
+            window.setTimeout(() => {
+              if (el.getAttribute('data-sse-state') === 'pending')
+                el.removeAttribute('data-sse-state')
+            }, 1500)
+          })()
+        </script>
         <Copyright
           title={entry.data.title}
           author={cfg.UserInfo.name}
@@ -140,7 +121,19 @@ function toPostMeta(item: CollectionEntry<'blog'>): PostMeta {
       <Toc client:load headings={headings} />
     </Fragment>
   </GridShell>
-</PageShell>
+</PageLayout>
+
+<script>
+  import type { BlogSseHandle } from '@/utils/blogSSE'
+  import { startBlogSSEStream } from '@/utils/blogSSE'
+
+  const contentEl = document.querySelector<HTMLElement>('.post__content[data-sse-slug]')
+  if (contentEl) {
+    const handle = startBlogSSEStream(contentEl)
+    ;(window as Window & { __blogSSE?: BlogSseHandle }).__blogSSE = handle
+    window.addEventListener('pagehide', () => handle.destroy(), { once: true })
+  }
+</script>
 
 <style lang="scss">
   .post {
@@ -148,9 +141,9 @@ function toPostMeta(item: CollectionEntry<'blog'>): PostMeta {
     flex-direction: column;
     gap: 1rem;
     padding: 1.5rem;
-    background-color: var(--background-default);
+    background-color: var(--background-card);
     border-radius: var(--radius-large);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.2), 0 2px 10px 0 rgba(0, 0, 0, 0.2);
+    box-shadow: var(--shadow-card);
 
     &__title {
       font-size: 1.8rem;

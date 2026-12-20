@@ -5,6 +5,8 @@ import sitemap from '@astrojs/sitemap'
 import vue from '@astrojs/vue'
 import { defineConfig } from 'astro/config'
 import UnoCSS from 'unocss/astro'
+import blogSSE from './plugins/astro-blog-sse.js'
+import svgIcons from './plugins/vite-plugin-svg-icons.js'
 
 /**
  * hast 插件:为正文 markdown 中以 '/' 开头的 <img src> 补 base 前缀
@@ -32,6 +34,10 @@ export default defineConfig({
     enabled: false,
   },
   vite: {
+    plugins: [svgIcons()],
+    optimizeDeps: {
+      include: ['vue', 'lodash', '@chenglou/pretext'],
+    },
     resolve: {
       alias: {
         '@': path.resolve('./src'),
@@ -39,7 +45,7 @@ export default defineConfig({
       },
     },
   },
-  integrations: [mdx(), sitemap(), UnoCSS({ injectReset: true }), vue()],
+  integrations: [mdx(), sitemap(), UnoCSS({ injectReset: true }), vue(), blogSSE()],
   markdown: {
     processor: satteri({
       hastPlugins: [baseImages],

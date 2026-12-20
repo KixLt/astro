@@ -1,23 +1,12 @@
 <script setup lang="ts">
+import type { YearPostGroup } from '@/types/post'
 import cfg from 'blog.config'
 import { computed, ref } from 'vue'
-
-interface PostMeta {
-  slug: string
-  title: string
-  description: string
-  date: string
-  updatedDate?: string
-  tags: string[]
-  category?: string
-  cover?: string
-  minutes: number
-  words: number
-}
+import SvgIcon from '@/components/icons/SvgIcon.vue'
 
 const props = defineProps<{
   /** 按年份分组的文章 */
-  groups: { year: number, posts: PostMeta[] }[]
+  groups: YearPostGroup[]
   /** 站点 base 前缀,如 '/astro' */
   base: string
 }>()
@@ -68,20 +57,7 @@ function formatDate(iso: string) {
         type="button"
         @click="toggle(group.year)"
       >
-        <svg
-          class="timeline__arrow"
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
+        <SvgIcon class="timeline__arrow" name="chevron-right" :size="16" />
         <span class="timeline__year-name">{{ group.year }}</span>
         <span class="timeline__year-count">{{ cfg.WebsiteSettings.text.archiveCount.replace('{count}', String(group.posts.length)) }}</span>
       </button>
@@ -115,10 +91,8 @@ function formatDate(iso: string) {
     padding: 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
-    border: 1px solid var(--border-default);
     background-color: var(--background-card);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16),
-      0 2px 10px 0 rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-card);
   }
 
   .timeline__year {

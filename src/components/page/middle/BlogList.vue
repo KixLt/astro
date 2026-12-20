@@ -1,22 +1,10 @@
 <script setup lang="ts">
+import type { PostMeta } from '@/types/post'
 import cfg from 'blog.config'
 import { computed, onMounted, watch } from 'vue'
 import ArticleCard from '@/components/page/middle/ArticleCard.vue'
 import Pagination from '@/components/page/middle/Pagination.vue'
 import { store } from '@/store/blogStore'
-
-interface PostMeta {
-  slug: string
-  title: string
-  description: string
-  date: string
-  updatedDate?: string
-  tags: string[]
-  category?: string
-  cover?: string
-  minutes: number
-  words: number
-}
 
 const props = withDefaults(defineProps<{
   posts: PostMeta[]
@@ -107,9 +95,7 @@ const paged = computed(() => {
     font-size: 0.9375rem;
     text-align: center;
     color: var(--tips-default);
-    border: 1px solid var(--border-default);
     background-color: var(--background-card);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16),
-      0 2px 10px 0 rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-card);
   }
 </style>

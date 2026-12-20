@@ -1,17 +1,17 @@
 ---
 import cfg from 'blog.config'
-import PageShell from '@/components/layout/PageShell.astro'
+import PageLayout from '@/layouts/PageLayout.astro'
 
 const { base } = cfg.WebsiteSettings
 ---
 
-<PageShell hideBanner title={cfg.WebsiteSettings.text.notFoundTitle}>
+<PageLayout hideBanner title={cfg.WebsiteSettings.text.notFoundTitle}>
   <div class="not-found">
     <h1 class="not-found__code">{cfg.WebsiteSettings.text.notFoundTitle}</h1>
     <p class="not-found__tip">{cfg.WebsiteSettings.text.notFoundTip}</p>
     <a class="not-found__home" href={`${base}/blog`}>{cfg.WebsiteSettings.text.backHome}</a>
   </div>
-</PageShell>
+</PageLayout>
 
 <style lang="scss">
   .not-found {

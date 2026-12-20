@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import cfg from 'blog.config'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import SvgIcon from '@/components/icons/SvgIcon.vue'
+import {
+  bannerStore,
+  hydrateBannerPrefs,
+  setBannerMode,
+  toggleBannerLang,
+  toggleBannerMute,
+  toggleBannerPlay,
+} from '@/store/bannerStore'
 import { store } from '@/store/blogStore'
 
 interface NavLink {
@@ -42,8 +51,11 @@ const hidden = ref(false)
 
 let bgObserver: IntersectionObserver | null = null
 let hideObserver: IntersectionObserver | null = null
+let bgSentinelEl: HTMLDivElement | null = null
+let hideSentinelEl: HTMLDivElement | null = null
 
 // ── 菜单 / 设置面板 ──
+const mounted = ref(false)
 const menuOpen = ref(false)
 const settingsOpen = ref(false)
 const searchActive = ref(false)
@@ -98,7 +110,7 @@ function handleSearchBlur() {
 }
 
 function onSearchEnter() {
-  if (isBlogList()) {
+  if (isBlogList.value) {
     desktopInputEl.value?.blur()
     mobileInputEl.value?.blur()
     return
@@ -217,6 +229,8 @@ function onDocClick(e: MouseEvent) {
     menuOpen.value = false
   if (mobileSearchOpen.value && searchRootEl.value && !searchRootEl.value.contains(target))
     mobileSearchOpen.value = false
+  if (desktopExpanded.value && !searchValue.value.trim() && searchRootEl.value && !searchRootEl.value.contains(target))
+    setDesktopExpanded(false)
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -232,26 +246,26 @@ onMounted(() => {
   // 哨兵 + IntersectionObserver 驱动吸顶/隐藏
   const header = document.querySelector('header')
   const contentBody = document.querySelector('.page-shell__main')
-  const Sentinel = document.createElement('div')
-  const hideSentinel = document.createElement('div')
-  header?.before(Sentinel)
-  contentBody?.before(hideSentinel)
-  if (Sentinel && 'IntersectionObserver' in window) {
+  bgSentinelEl = document.createElement('div')
+  hideSentinelEl = document.createElement('div')
+  header?.before(bgSentinelEl)
+  contentBody?.before(hideSentinelEl)
+  if (bgSentinelEl && 'IntersectionObserver' in window) {
     bgObserver = new IntersectionObserver(([entry]) => {
-      scrolled.value = !entry.isIntersecting
+      scrolled.value = !entry.isIntersecting && entry.boundingClientRect.top < 0
     }, {
       rootMargin: '50px 0px 0px 0px',
     })
-    bgObserver.observe(Sentinel)
+    bgObserver.observe(bgSentinelEl)
   }
 
-  if (hideSentinel && 'IntersectionObserver' in window) {
+  if (hideSentinelEl && 'IntersectionObserver' in window) {
     hideObserver = new IntersectionObserver(([entry]) => {
-      hidden.value = !entry.isIntersecting
+      hidden.value = !entry.isIntersecting && entry.boundingClientRect.top < 70
     }, {
       rootMargin: '-70px 0px 0px 0px',
     })
-    hideObserver.observe(hideSentinel)
+    hideObserver.observe(hideSentinelEl)
   }
 
   // 搜索框 URL 参数初始化
@@ -275,10 +289,17 @@ onMounted(() => {
   }
   mql.value.addEventListener?.('change', onSystemThemeChange)
 
+  // Banner 偏好初始化（跨页面持久化背景模式与歌词语言）
+  hydrateBannerPrefs()
+  mounted.value = true
+
   // 主题色初始化
-  const savedHue = Number(localStorage.getItem('hue'))
-  if (Number.isFinite(savedHue) && savedHue >= 0 && savedHue <= 360)
-    applyHue(savedHue)
+  const rawHue = localStorage.getItem('hue')
+  if (rawHue !== null && rawHue !== '') {
+    const savedHue = Number(rawHue)
+    if (Number.isFinite(savedHue) && savedHue >= 0 && savedHue <= 360)
+      applyHue(savedHue)
+  }
 
   document.addEventListener('mousedown', onDocClick)
   document.addEventListener('keydown', onKeydown)
@@ -287,6 +308,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   bgObserver?.disconnect()
   hideObserver?.disconnect()
+  bgSentinelEl?.remove()
+  hideSentinelEl?.remove()
+  bgSentinelEl = null
+  hideSentinelEl = null
   if (blurTimer)
     clearTimeout(blurTimer)
   mql.value?.removeEventListener?.('change', onSystemThemeChange)
@@ -331,48 +356,27 @@ onBeforeUnmount(() => {
             :class="{ 'is-expanded': desktopExpanded }"
           >
             <button
-              v-show="!desktopExpanded"
               class="mz-btn-plain mz-scale-animation mz-icon-btn search__toggle"
               type="button"
               :aria-label="cfg.WebsiteSettings.text.searchPlaceholder"
+              :aria-expanded="desktopExpanded"
+              :tabindex="desktopExpanded ? -1 : 0"
               @click="expandDesktop"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <SvgIcon name="search" />
             </button>
 
             <div
-              v-show="desktopExpanded"
               class="search__field"
+              :aria-hidden="!desktopExpanded"
             >
-              <svg
-                class="search__field-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <SvgIcon class="search__field-icon" name="search" />
               <input
                 ref="desktopInputEl"
                 v-model="searchValue"
                 class="search__input"
                 type="search"
+                :tabindex="desktopExpanded ? 0 : -1"
                 :placeholder="cfg.WebsiteSettings.text.searchPlaceholder"
                 @keydown.enter="onSearchEnter"
                 @focus="handleSearchFocus"
@@ -388,18 +392,7 @@ onBeforeUnmount(() => {
             @mousedown.stop
             @click="toggleMobileSearch"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
+            <SvgIcon name="search" />
           </button>
 
           <div
@@ -408,19 +401,7 @@ onBeforeUnmount(() => {
             role="search"
           >
             <div class="search__panel-input">
-              <svg
-                class="search__panel-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <SvgIcon class="search__panel-icon" name="search" />
               <input
                 ref="mobileInputEl"
                 v-model="searchValue"
@@ -445,18 +426,7 @@ onBeforeUnmount(() => {
           @mousedown.stop
           @click="toggleSettings"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
-            <circle cx="12" cy="12" r="3.5" />
-          </svg>
+          <SvgIcon name="settings" />
         </button>
 
         <!-- 主题切换 -->
@@ -471,41 +441,13 @@ onBeforeUnmount(() => {
             class="theme-switch__icon"
             :class="{ 'is-hidden': effectiveDark, 'is-rotated': effectiveDark }"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2" />
-              <path d="M12 20v2" />
-              <path d="m4.93 4.93 1.41 1.41" />
-              <path d="m17.66 17.66 1.41 1.41" />
-              <path d="M2 12h2" />
-              <path d="M20 12h2" />
-              <path d="m6.34 17.66-1.41 1.41" />
-              <path d="m19.07 4.93-1.41 1.41" />
-            </svg>
+            <SvgIcon name="sun" />
           </span>
           <span
             class="theme-switch__icon"
             :class="{ 'is-hidden': !effectiveDark, 'is-rotated': !effectiveDark }"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
+            <SvgIcon name="moon" />
           </span>
         </button>
 
@@ -519,17 +461,7 @@ onBeforeUnmount(() => {
           @mousedown.stop
           @click="menuOpen = !menuOpen"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
+          <SvgIcon name="menu" />
         </button>
       </div>
     </div>
@@ -557,20 +489,7 @@ onBeforeUnmount(() => {
               @click="toggleMenuKey(link.text)"
             >
               <span>{{ link.text }}</span>
-              <svg
-                class="nav-menu-panel__arrow"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+              <SvgIcon class="nav-menu-panel__arrow" name="chevron-down" :size="18" />
             </button>
             <div
               class="nav-menu-panel__submenu"
@@ -587,21 +506,7 @@ onBeforeUnmount(() => {
                 @click="menuOpen = false"
               >
                 <span>{{ child.text }}</span>
-                <svg
-                  v-if="child.external"
-                  viewBox="0 0 24 24"
-                  width="12"
-                  height="12"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M7 17 17 7" />
-                  <path d="M8 7h9v9" />
-                </svg>
+                <SvgIcon v-if="child.external" name="external-link" :size="12" />
               </a>
             </div>
           </template>
@@ -616,41 +521,14 @@ onBeforeUnmount(() => {
             @click="menuOpen = false"
           >
             <span>{{ link.text }}</span>
-            <svg
-              v-if="!link.external"
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-            <svg
-              v-else
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7" />
-              <path d="M8 7h9v9" />
-            </svg>
+            <SvgIcon v-if="!link.external" name="chevron-right" :size="18" />
+            <SvgIcon v-else name="external-link" :size="14" />
           </a>
         </div>
       </div>
     </Transition>
 
-    <!-- 显示设置面板 -->
+    <!-- 显示设置面板（主题色 + Banner 背景模式 & 字符动画控制） -->
     <div
       ref="settingsPanelEl"
       class="mz-float-panel settings-panel"
@@ -658,44 +536,98 @@ onBeforeUnmount(() => {
       role="dialog"
       :aria-label="cfg.WebsiteSettings.text.displaySettings"
     >
-      <div class="settings-panel__header">
-        <span class="settings-panel__title">{{ cfg.WebsiteSettings.text.themeColor }}</span>
-        <span class="settings-panel__value">{{ hue }}</span>
-        <button
-          class="settings-panel__reset"
-          type="button"
-          :aria-label="cfg.WebsiteSettings.text.resetThemeColor"
-          @click="resetHue"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+      <div class="settings-panel__section">
+        <div class="settings-panel__header">
+          <span class="settings-panel__title">{{ cfg.WebsiteSettings.text.themeColor }}</span>
+          <span class="settings-panel__value">{{ hue }}</span>
+          <button
+            class="settings-panel__reset"
+            type="button"
+            :aria-label="cfg.WebsiteSettings.text.resetThemeColor"
+            @click="resetHue"
           >
-            <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
-            <path d="M21 3v5h-5" />
-            <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
-            <path d="M3 21v-5h5" />
-          </svg>
-        </button>
+            <SvgIcon name="refresh" :size="14" />
+          </button>
+        </div>
+        <div class="settings-panel__slider">
+          <input
+            type="range"
+            min="0"
+            max="360"
+            step="5"
+            :value="hue"
+            :aria-label="cfg.WebsiteSettings.text.themeColor"
+            @input="onHueInput"
+          />
+        </div>
       </div>
-      <div class="settings-panel__slider">
-        <input
-          type="range"
-          min="0"
-          max="360"
-          step="5"
-          :value="hue"
-          :aria-label="cfg.WebsiteSettings.text.themeColor"
-          @input="onHueInput"
-        />
-      </div>
+
+      <template v-if="mounted && bannerStore.hasBanner">
+        <div class="settings-panel__divider"></div>
+
+        <div class="settings-panel__section">
+          <div class="settings-panel__header settings-panel__header--compact">
+            <span class="settings-panel__title">顶部背景</span>
+            <div class="settings-panel__segmented" role="radiogroup" aria-label="顶部背景模式">
+              <button
+                type="button"
+                role="radio"
+                class="settings-panel__seg-btn"
+                :class="{ 'is-active': bannerStore.mode === 'image' }"
+                :aria-checked="bannerStore.mode === 'image'"
+                @click="setBannerMode('image')"
+              >
+                背景图
+              </button>
+              <button
+                type="button"
+                role="radio"
+                class="settings-panel__seg-btn"
+                :class="{ 'is-active': bannerStore.mode === 'aa' }"
+                :aria-checked="bannerStore.mode === 'aa'"
+                @click="setBannerMode('aa')"
+              >
+                字符动画
+              </button>
+            </div>
+          </div>
+
+          <div v-if="bannerStore.mode === 'aa'" class="settings-panel__aa-controls">
+            <button
+              type="button"
+              class="settings-panel__ctrl-btn"
+              :class="{ 'is-active': bannerStore.status === 'ready' && bannerStore.playing }"
+              :disabled="bannerStore.status !== 'ready'"
+              :title="bannerStore.playing ? '暂停字符动画' : '播放字符动画'"
+              @click="toggleBannerPlay"
+            >
+              {{ bannerStore.status === 'loading' ? '加载中…' : (bannerStore.playing ? '暂停' : '播放') }}
+            </button>
+            <button
+              type="button"
+              class="settings-panel__ctrl-btn"
+              :class="{ 'is-active': bannerStore.status === 'ready' && !bannerStore.muted }"
+              :disabled="bannerStore.status !== 'ready'"
+              :title="bannerStore.muted ? '开启音乐' : '静音'"
+              @click="toggleBannerMute"
+            >
+              {{ bannerStore.muted ? '静音' : '有声' }}
+            </button>
+            <button
+              type="button"
+              class="settings-panel__ctrl-btn"
+              :disabled="bannerStore.status !== 'ready'"
+              title="切换日文/英文歌词"
+              @click="toggleBannerLang"
+            >
+              歌词 {{ bannerStore.lang === 'jp' ? 'JP' : 'EN' }}
+            </button>
+          </div>
+          <p v-if="bannerStore.mode === 'aa' && bannerStore.status === 'error'" class="settings-panel__hint">
+            字符动画资源加载失败
+          </p>
+        </div>
+      </template>
     </div>
   </header>
 </template>
@@ -740,10 +672,8 @@ onBeforeUnmount(() => {
 
 .navbar__bar.is-scrolled {
   width: calc(var(--layout-page-width) - 4rem);
-  background-color: color-mix(in srgb, var(--background-card) 75%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--border-default),
-    0 4px 16px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.18));
+  background-color: color-mix(in srgb, var(--background-card) 82%, transparent);
+  box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
@@ -880,10 +810,9 @@ onBeforeUnmount(() => {
 .dropdown__content {
   padding: 0.5rem;
   border-radius: 1rem;
-  border: 1px solid light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
   color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
-  background: light-dark(rgba(255, 255, 255, 0.85), rgba(24, 25, 38, 0.85));
-  box-shadow: 0 4px 16px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.18));
+  background: light-dark(rgba(255, 255, 255, 0.88), rgba(28, 29, 40, 0.88));
+  box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
@@ -925,13 +854,7 @@ onBeforeUnmount(() => {
   align-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  overflow: hidden;
   border-radius: 0.75rem;
-  transition: width 0.3s ease;
-
-  &.is-expanded {
-    width: 12rem;
-  }
 
   @media (min-width: 1024px) {
     display: flex;
@@ -942,34 +865,54 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+
+  .search__desktop.is-expanded & {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.85);
+  }
 }
 
 .search__field {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 0 0.75rem 0 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  overflow: hidden;
   border-radius: 0.75rem;
   color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
-  background: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+  background: color-mix(in srgb, var(--background-card) 88%, transparent);
+  box-shadow: var(--shadow-subtle);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   opacity: 0;
-  visibility: hidden;
+  pointer-events: none;
   transition:
-    opacity 0.25s ease,
-    visibility 0.25s ease,
-    background-color 0.15s ease;
+    width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.2s ease,
+    background-color 0.15s ease,
+    box-shadow 0.2s ease;
 
   &:hover,
   &:focus-within {
-    background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+    background: var(--background-card);
+    box-shadow: var(--shadow-card);
   }
 
   .search__desktop.is-expanded & {
+    width: 12rem;
+    padding: 0 0.75rem 0 2.5rem;
     opacity: 1;
-    visibility: visible;
+    pointer-events: auto;
   }
 }
 
@@ -1198,6 +1141,101 @@ onBeforeUnmount(() => {
       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
     }
   }
+}
+
+.settings-panel__divider {
+  height: 1px;
+  margin: 0.875rem 0;
+  background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+}
+
+.settings-panel__header--compact {
+  margin-bottom: 0;
+}
+
+.settings-panel__segmented {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 0.1875rem;
+  border-radius: 0.5rem;
+  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
+}
+
+.settings-panel__seg-btn {
+  padding: 0.25rem 0.625rem;
+  border: 0;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: light-dark(rgba(0, 0, 0, 0.65), rgba(255, 255, 255, 0.65));
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover:not(.is-active) {
+    color: light-dark(rgba(0, 0, 0, 0.88), rgba(255, 255, 255, 0.9));
+  }
+
+  &.is-active {
+    color: #fff;
+    background: var(--primary);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  }
+}
+
+.settings-panel__aa-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.settings-panel__ctrl-btn {
+  padding: 0.4375rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.8));
+  background: var(--background-surface);
+  box-shadow: var(--shadow-subtle);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.1s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--background-surface));
+    box-shadow: var(--shadow-card);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &.is-active {
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 16%, var(--background-surface));
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.settings-panel__hint {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: light-dark(rgba(185, 28, 28, 0.85), rgba(248, 113, 113, 0.9));
 }
 
 // ── 移动端菜单 ──

@@ -58,8 +58,10 @@ if (scrollMark)
     height: 0;
     margin: 0;
     padding: 0;
-    border-width: 0;
+    border: 0;
     border-radius: 0.8rem;
+    background-color: var(--background-card);
+    box-shadow: var(--shadow-card);
     transform: scale(0.5);
     transition:
       all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -69,11 +71,11 @@ if (scrollMark)
         opacity: 1;
         transform: scale(1);
         padding: 0.25rem;
-        border-width: 1px;
         pointer-events: auto;
       }
-      &:hover{
-        box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
+      &:hover {
+        background-color: var(--background-surface);
+        box-shadow: var(--shadow-card-hover);
       }
   }
   #Corner svg {

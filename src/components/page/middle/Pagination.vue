@@ -91,19 +91,22 @@ function go(page: number) {
     min-width: 2.25rem;
     height: 2.25rem;
     padding: 0 0.5rem;
-    border: 1px solid var(--border-default);
+    border: 0;
     border-radius: 0.5rem;
     font-size: 0.875rem;
     color: var(--text-default);
     background-color: var(--background-card);
+    box-shadow: var(--shadow-subtle);
     cursor: pointer;
     transition:
       color 0.2s,
-      background-color 0.2s;
+      background-color 0.2s,
+      box-shadow 0.2s;
 
     &:hover:not(:disabled) {
       color: var(--tips-default);
       background-color: var(--background-active);
+      box-shadow: var(--shadow-card);
     }
 
     &:disabled {

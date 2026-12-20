@@ -1,12 +1,7 @@
 <script setup lang="ts">
+import type { Heading } from '@/types/post'
 import cfg from 'blog.config'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-
-interface Heading {
-  depth: number
-  slug: string
-  text: string
-}
 
 const props = defineProps<{
   /** 文章章节列表(详情页);为空时整个组件隐藏 */
@@ -23,14 +18,30 @@ function updateActive() {
   active.value = order.find(slug => intersecting.has(slug)) ?? ''
 }
 
-// 点击章节 → 平滑滚动(补偿吸顶 nav 高度)
+// 点击章节 → 平滑滚动(补偿吸顶 nav 高度); 若正处于 SSE 流式渲染中则先补齐全文
 function jump(slug: string) {
-  const el = document.getElementById(slug)
+  let el = document.getElementById(slug)
+  if (!el) {
+    window.dispatchEvent(new CustomEvent('blog-sse:flush'))
+    el = document.getElementById(slug)
+  }
   if (!el)
     return
   const top = el.getBoundingClientRect().top + window.scrollY - 96
   window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
   active.value = slug
+}
+
+function observeHeadings() {
+  if (!observer)
+    return
+  observer.disconnect()
+  intersecting.clear()
+  for (const h of props.headings) {
+    const el = document.getElementById(h.slug)
+    if (el)
+      observer.observe(el)
+  }
 }
 
 onMounted(() => {
@@ -46,14 +57,14 @@ onMounted(() => {
     }
     updateActive()
   }, { rootMargin: '-80px 0px -70% 0px' })
-  for (const h of props.headings) {
-    const el = document.getElementById(h.slug)
-    if (el)
-      observer.observe(el)
-  }
+  observeHeadings()
+  window.addEventListener('blog-sse:heading', observeHeadings)
+  window.addEventListener('blog-sse:done', observeHeadings)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('blog-sse:heading', observeHeadings)
+  window.removeEventListener('blog-sse:done', observeHeadings)
   observer?.disconnect()
 })
 </script>
@@ -86,10 +97,8 @@ onBeforeUnmount(() => {
     padding: 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
-    border: 1px solid var(--border-default);
     background-color: var(--background-card);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16),
-      0 2px 10px 0 rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-card);
   }
 
   .toc__title {

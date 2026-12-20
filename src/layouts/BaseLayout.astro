@@ -1,0 +1,95 @@
+---
+import cfg from 'blog.config'
+import HeadMeta from '@/components/layout/HeadMeta.astro'
+import '@/styles/global.scss'
+
+export interface Props {
+  title?: string
+  description?: string
+}
+
+const { title, description } = Astro.props
+const { base } = cfg.WebsiteSettings
+---
+
+<html lang="zh" data-theme="auto">
+  <head>
+    <HeadMeta title={title} description={description} />
+    <link rel="icon" href={`${base}/favicon.svg`} />
+    <script is:inline>
+      (() => {
+        const root = document.documentElement
+        const theme = localStorage.getItem('theme')
+        if (theme === 'light' || theme === 'dark' || theme === 'auto')
+          root.dataset.theme = theme
+
+        const rawHue = localStorage.getItem('hue')
+        if (rawHue !== null && rawHue !== '') {
+          const hue = Number(rawHue)
+          if (Number.isFinite(hue) && hue >= 0 && hue <= 360) {
+            const color = `light-dark(hsl(${hue} 80% 55%), hsl(${hue} 80% 70%))`
+            root.style.setProperty('--hue', String(hue))
+            root.style.setProperty('--primary', color)
+            root.style.setProperty('--tips-default', color)
+          }
+        }
+      })()
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+    <style
+      is:global
+      define:vars={{
+        lightBg: cfg.color.light.backgroundDefault,
+        darkBg: cfg.color.dark.backgroundDefault,
+        lightCard: cfg.color.light.cardDefault,
+        darkCard: cfg.color.dark.cardDefault,
+        lightBorder: cfg.color.light.borderDefault,
+        darkBorder: cfg.color.dark.borderDefault,
+        lightBgActive: cfg.color.light.backgroundActiveDefault,
+        darkBgActive: cfg.color.dark.backgroundActiveDefault,
+        lightText: cfg.color.light.textDefault,
+        darkText: cfg.color.dark.textDefault,
+        lightTips: cfg.color.light.tipsDefault,
+        darkTips: cfg.color.dark.tipsDefault,
+        lightPrimary: cfg.color.light.primary ?? cfg.color.light.tipsDefault,
+        darkPrimary: cfg.color.dark.primary ?? cfg.color.dark.tipsDefault,
+      }}
+    >
+      :root {
+        color-scheme: light dark;
+        --background-default: light-dark(var(--lightBg), var(--darkBg));
+        --background-card: light-dark(var(--lightCard), var(--darkCard));
+        --background-surface: light-dark(#f2f3f7, #252529);
+        --border-default: light-dark(var(--lightBorder), var(--darkBorder));
+        --background-active: light-dark(var(--lightBgActive), var(--darkBgActive));
+        --shadow-card:
+          0 2px 8px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.38)),
+          0 6px 20px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.26));
+        --shadow-card-hover:
+          0 6px 16px light-dark(rgba(0, 0, 0, 0.09), rgba(0, 0, 0, 0.48)),
+          0 12px 28px light-dark(rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.34));
+        --shadow-subtle:
+          0 1px 4px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.32)),
+          0 3px 10px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.22));
+        --shadow-float:
+          0 8px 28px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.52)),
+          0 2px 8px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.36));
+        --text-default: light-dark(var(--lightText), var(--darkText));
+        --tips-default: light-dark(var(--lightTips), var(--darkTips));
+        --primary: light-dark(var(--lightPrimary), var(--darkPrimary));
+        --radius-large: 1rem;
+        --layout-page-width: 80rem;
+        --layout-sidebar-width: 17.5rem;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+    </style>
+  </body>
+</html>

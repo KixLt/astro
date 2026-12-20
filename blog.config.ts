@@ -5,6 +5,13 @@ const base = `/astro`
 
 export default defineBlogConfig({
   PageDefaultSettings: {
+    banner: {
+      showBadApple: true,
+      config: {
+        fps: 30,
+        rows: 200,
+      },
+    },
     footer: {
       content: [
         '<div>Fight Forver Guardian</div>',
@@ -79,9 +86,6 @@ export default defineBlogConfig({
   pages: {
     blog: {
       PageArticleCount: 10,
-      footer: {
-        content: [],
-      },
     },
   },
 })

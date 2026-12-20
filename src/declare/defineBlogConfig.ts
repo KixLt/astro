@@ -47,9 +47,14 @@ export interface BasicPageConfig {
   /** Banner 配置,背景图列表 */
   banner?: {
     images?: string[]
+    showBadApple?: boolean
+    config?: {
+      fps: number
+      rows: number
+    }
   }
   /** footer 配置 */
-  footer: {
+  footer?: {
     /** 底部 footer，默认是 `Copyright © {当前年份}`，会作为 HTML 插入到页尾 */
     content: string[]
   }
@@ -165,6 +170,11 @@ export default function defineBlogConfig(config: Partial<BlogConfig>): BlogConfi
     PageDefaultSettings: {
       banner: {
         images: ['/full/13.jpg', '/full/bgr.jpg', '/full/6.webp'],
+        showBadApple: false,
+        config: {
+          fps: 30,
+          rows: 120,
+        },
       },
       footer: {
         content: [
@@ -173,7 +183,7 @@ export default function defineBlogConfig(config: Partial<BlogConfig>): BlogConfi
       },
     },
     WebsiteSettings: {
-      title: `Shiina's Blog`,
+      title: ``,
       description: '',
       site: '',
       base: '',
@@ -216,7 +226,7 @@ export default function defineBlogConfig(config: Partial<BlogConfig>): BlogConfi
     },
     UserInfo: {
       name: 'Shiinafan',
-      introduction: '有钱终成眷属，没钱亲眼目睹',
+      introduction: '',
       avatar: '/source/avatar.jpg',
       link: [],
     },

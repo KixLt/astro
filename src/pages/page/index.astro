@@ -1,9 +1,9 @@
 ---
 import cfg from 'blog.config'
 import PageContent from '@/components/page/PageContent.astro'
-import BlankLayout from '@/layouts/BlankLayout.astro'
+import BaseLayout from '@/layouts/BaseLayout.astro'
 ---
 
-<BlankLayout title={cfg.WebsiteSettings.text.home}>
+<BaseLayout title={cfg.WebsiteSettings.text.home}>
   <PageContent />
-</BlankLayout>
+</BaseLayout>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { TaxonomyItem } from '@/types/post'
 import cfg from 'blog.config'
 import { store } from '@/store/blogStore'
 
 defineProps<{
   /** 全站 tag 聚合 */
-  tags: { name: string, count: number }[]
+  tags: TaxonomyItem[]
 }>()
 
 // 点击切换 store.tag;相同值取消
@@ -40,10 +41,8 @@ function toggle(name: string) {
     padding: 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
-    border: 1px solid var(--border-default);
     background-color: var(--background-card);
-    box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16),
-      0 2px 10px 0 rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-card);
   }
 
   .tag-list__empty {

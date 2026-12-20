@@ -3,8 +3,6 @@ import { onMounted, onUnmounted, ref } from 'vue'
 
 /** SVG 水波纹 */
 const SHOW_WAVE = true
-
-// ── 星空流星背景（canvas，模仿 Hexo 模板的星空效果）──
 const starCanvas = ref<HTMLCanvasElement | null>(null)
 
 interface Star {
@@ -74,7 +72,6 @@ function drawStars() {
     return
   starCtx.clearRect(0, 0, starW, starH)
 
-  // 深色夜空渐变底（自上而下由深至浅，模仿 Hexo 星空模板）
   const sky = starCtx.createLinearGradient(0, 0, 0, starH)
   sky.addColorStop(0, '#070b1f')
   sky.addColorStop(0.6, '#0d1330')
@@ -92,7 +89,7 @@ function drawStars() {
     starCtx.fill()
   }
 
-  // 流星：最多同时 3 颗，随机生成
+  // 流星
   if (meteors.length < 3 && Math.random() < 0.02)
     spawnMeteor()
   for (let i = meteors.length - 1; i >= 0; i--) {
@@ -120,7 +117,7 @@ function drawStars() {
   starRaf = requestAnimationFrame(drawStars)
 }
 
-// 画布尺寸跟随视口（含 devicePixelRatio 高清适配）
+// 画布尺寸跟随视口
 function onStarResize() {
   const canvas = starCanvas.value
   if (!canvas)
@@ -148,7 +145,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 星空流星背景（canvas） -->
+  <!-- 背景 -->
   <canvas
     ref="starCanvas"
     class="star-field"
@@ -210,9 +207,6 @@ onUnmounted(() => {
 </template>
 
 <style lang="scss" scoped>
-/* 星空流星画布：固定铺满全屏，置于内容之下；
-   背景渐变兜底——JS 未执行（SSR 首屏）时也显示深色夜空。
-   用 inset:0 撑满而非 100vw/100vh（100vw 含滚动条宽度会引发水平溢出） */
 .star-field {
   position: fixed;
   inset: 0;
@@ -220,9 +214,6 @@ onUnmounted(() => {
   pointer-events: none;
   background: linear-gradient(to bottom, #070b1f, #0d1330 60%, #1a2350);
 }
-
-/* 水波纹容器：绝对定位贴底（不占文档流 → 不撑开页面、不产生滚动条）
-   高度 30vh（页面高度的 30%），溢出裁剪防 1px 缝隙引发滚动 */
 #header-waves {
   position: absolute;
   bottom: 0;
@@ -240,7 +231,6 @@ onUnmounted(() => {
   backface-visibility: hidden;
 }
 
-/* 水波纹四层：独立速度 + 负延迟错峰 + 透明度由高到低（底部最实，向上渐隐） */
 @keyframes waveMove {
   0% {
     transform: translate3d(-90px, 0, 0);
