@@ -1,0 +1,85 @@
+---
+title: 在纯静态 Astro 博客里，怎么把文章做成 SSE 流式输出
+description: 没有后端服务，怎么用一套结构化事件协议让 GitHub Pages 上的静态文章和关于页支持流式渲染
+pubDate: 2026-04-12
+tags: [前端, Astro, SSE, 博客]
+category: 博客折腾
+---
+
+用惯了各种 AI 对话界面，看文章时突然冒出个想法：把自己的博客正文也做成类似 SSE 那种逐字往外吐的效果，看着应该挺有意思。
+
+但现实摆在眼前——这个博客是 Astro 纯静态构建，最后直接推到 GitHub Pages，压根没有常驻后端。折腾了一轮，最后用一份自定义 Astro Integration 加前端三层兜底把这事跑通了，顺便记一下当时的取舍。
+
+## 先定死三条底线
+
+动手写代码前，先给自己划了三条不能破的规矩，省得为了炫技把阅读体验搞坏：
+
+1. **不能毁掉 SSR 和 SEO**：页面构建出来的 HTML 里必须老老实实装着完整文章内容，爬虫抓到的、或者 JS 挂了以后看到的，都得是正常文章，不能留个空壳。
+2. **不能打碎排版结构**：Markdown 里有 Shiki 渲染出的彩色代码块、嵌套引用、列表和行内链接，如果粗暴地拿原始字符串按字符截断再拼 `innerHTML`，半截标签直接就把 DOM 干乱了。
+3. **本地走真 SSE，线上零后端也能跑**：`astro dev` / `preview` 环境下走标准 `text/event-stream` 长连接，到了纯静态托管环境则自动切到构建期预生成的静态流文件，用户无感知。
+
+## 为什么不切 Markdown，而是把成品 HTML 拆成 6 种事件帧
+
+最开始想过在前端重新解析 Markdown，但一算账就不划算：Astro 构建期已经把 MDX、代码高亮和标题锚点都算好了，前端再背一个 Markdown 解析器加高亮器，包体积直接膨胀，样式还得维护两套。
+
+换个方向想其实更简单：**直接拿 Astro 已经渲染好的正文 HTML，在构建或 dev 中间件里把它拍平成一串结构化指令，再按标准 SSE 格式往前端推。**
+
+核心协议写在 `plugins/sse-protocol.js` 里，一共定义了 6 种事件帧：
+
+| 事件名 | 携带内容 | 前端拿到后干什么 |
+| :--- | :--- | :--- |
+| `meta` | 总字符数、切片间隔、slug | 初始化底部 1px 进度条与节奏参数 |
+| `open` | 标签名 + 属性键值对 | 创建对应 DOM 节点并入栈（自动识别 SVG 命名空间） |
+| `void` | 自闭合标签（`img` / `br` / `hr` 等） | 直接挂载到当前栈顶父节点 |
+| `text` | 一小段纯文本（普通正文 4 字，代码块 18 字） | 追加到当前文本节点，并推进进度条 |
+| `close` | 无 | 当前父节点出栈 |
+| `done` | 无 | 移除流式状态、补齐兜底，进度条渐隐销毁 |
+
+把结构指令（`open` / `close`）和可见内容（`text` / `void`）分开之后，有一个很舒服的副产品：服务端推送的时候，遇到连续的 `open` / `close` 标签可以直接和下一条 `text` 打包在同一次定时写出，不会出现“开个 `<ul><li><p>` 还要干等三次定时器”的卡顿感。
+
+另外为了防止长文慢吞吞吐上十几秒，协议层加了 `maxDurationMs = 4800` 的封顶预算——文章太长时会自动调大每帧字符数，保证再长的技术文也在五秒内吐完。
+
+## 一份协议，三种运行姿势
+
+整套链路拆成构建侧插件 `plugins/astro-blog-sse.js` 和客户端播放器 `src/utils/blogSSE.ts`，不同环境各走各的通道，但消费的都是同一份 `event: ...\ndata: ...\n\n` 文本格式：
+
+- **开发期（`astro dev`）**：插件在 Vite 的 `configureServer` 里挂了一个 `/__sse/blog` 中间件，收到请求后反向拉取当前页面 HTML，提取带 `data-sse-slug` 的正文容器，再通过标准 `text/event-stream` 按 `intervalMs` 往外推。
+- **静态生产（GitHub Pages）**：在 Astro 的 `astro:build:done` 钩子里遍历 `dist` 下所有带 `data-sse-slug` 的页面（包括 `/blog/*` 和 `/about`），提前把事件帧序列化成静态文件落到 `dist/__sse/{blog|page}/{slug}.sse`。线上直接用 `fetch` 读静态 `.sse` 文件，过一遍客户端手写的 `SseTextParser` 就能按同样节奏回放，连 404 探测请求都省了。
+- **极端兜底（`local-dom`）**：万一静态 `.sse` 文件请求失败，客户端会直接拿着 SSR 原本的 HTML 在内存里拆成事件队列播放；或者遇到流中途断开，直接恢复 SSR 原文。
+
+客户端把三种模式串起来的逻辑大概是这样：
+
+```ts
+// 静态生产构建直接读预生成的 .sse 文件，避免无意义的 404 探测报错
+const preferEventSource = import.meta.env.DEV || container.dataset.sseMode === 'eventsource'
+if (preferEventSource)
+  startLiveEventSource()
+else
+  void startStaticFallback()
+```
+
+服务端把连续的结构帧和第一条可见内容合并写出的循环也很紧凑：
+
+```js
+let emittedVisible = false
+while (index < rawFrames.length && !emittedVisible) {
+  const frame = rawFrames[index++]
+  res.write(frame)
+  if (
+    frame.includes('event: text\n')
+    || frame.includes('event: void\n')
+    || frame.includes('event: done\n')
+  ) {
+    emittedVisible = true
+  }
+}
+```
+
+## 几个容易忽略的边界细节
+
+跑起来以后，顺手补了四处小保护，体感稳了很多：
+
+- **防首屏闪现与防白屏**：文章页内联了一段极短的脚本，在 JS 加载前先给正文容器挂上 `data-sse-state="pending"` 藏住 SSR 原文，避免出现“先闪一下全文 → 清空 → 重新打字”的闪烁；同时设了个 `1500ms` 定时器，哪怕脚本被拦截或加载失败，1.5 秒后也会自动撤掉 `pending` 显示完整原文。
+- **带 `#hash` 锚点直接跳过**：如果是从目录链接或者外部带着 `#某标题` 跳进来的，用户显然想立刻定位到那一节，内联脚本检测到 `window.location.hash` 有值就直接放行 SSR 原文，不搞流式动画耽误事。
+- **平衡 `<div>` 深度提取正文**：一开始差点用正则匹配 `<div class="post__content">...</div>`，结果正文里一旦出现嵌套 `div` 或者注释，正则立马截断。后来在 `extractPostContentHtml` 里老老实实写了带 `depth` 计数和引号跳过、注释跳过的扫描器，才彻底踏实。
+- **切页不漏定时器**：文章详情页和关于页都监听了 `pagehide` 调 `handle.destroy()`，服务端中间件也同时监听了 `req.on('close')` 和 `res.on('close')`，客户端一关连接立刻 `clearTimeout`，不留僵尸任务。

@@ -1,0 +1,215 @@
+---
+title: 组件库实战（二）：pnpm Monorepo 骨架、多格式打包与按需加载
+description: 从零搭建前端组件库系列第二篇：拆解 pnpm Workspace 目录职责、withInstall 双注册模式、preserveModules 按需打包与 package.json 导出契约
+pubDate: 2026-06-05
+tags: [前端, 组件库, Vite, Vue, typescript]
+category: 组件库实战
+---
+
+上篇定好了技术路线和第一版范围，这篇直接落到工程骨架上。
+
+组件库和普通业务项目最大的区别在于：**业务项目打包完是直接丢给浏览器跑的，而组件库打包完是要给下游打包器（Vite / Webpack / Rspack）和 TypeScript 类型检查消费的。** 一开始目录和构建产物没规划好，后面按需引入、Tree-Shaking 和类型提示全会出幺蛾子。
+
+> 本文为《组件库实战》第 2 篇 · 上一篇：[先别急着写 Button，把技术路线和边界想明白](/astro/blog/build-component-library-from-scratch) · 下一篇：[把 UI 规范写进代码——Design Tokens 与视觉标尺](/astro/blog/component-library-03-design-tokens-and-ui-standard)
+
+## 一、为什么组件库天然适合 pnpm Monorepo
+
+一套稍微正规点的组件库，至少会同时包含五块东西：组件源码、主题样式 Token、公共工具函数、本地调试沙盒、文档站。
+
+全塞进同一个 `src/` 会很快糊成一锅粥；拆成多个 Git 仓库，改个公共工具还得先发包再更新依赖，开发体验极其折磨。用 **pnpm Workspace** 把它们收进一个 Monorepo 是目前最省心的结构：
+
+```text
+acme-ui/
+├── packages/
+│   ├── components/       # @acme/components：各原子与复合组件源码
+│   ├── theme/            # @acme/theme：Design Tokens 与样式表
+│   ├── utils/            # @acme/utils：withInstall、命名空间、类型工具
+│   └── ui/               # @acme/ui：对外发布的聚合入口包
+├── play/                 # 本地极速调试沙盒（比启文档站快得多）
+├── docs/                 # VitePress 组件文档站
+├── pnpm-workspace.yaml
+└── package.json
+```
+
+`pnpm-workspace.yaml` 只要三行：
+
+```yaml
+packages:
+  - 'packages/*'
+  - 'play'
+  - 'docs'
+```
+
+在内部包互相引用时，统一用 `workspace:*` 协议（比如 `packages/ui/package.json` 里写 `"@acme/components": "workspace:*"`）。开发期直接软链实时生效；真执行 `pnpm publish` 发包时，pnpm 会自动把 `workspace:*` 替换成真实的版本号，不会把非法协议推到 npm 私服。
+
+顺便强调一下 **`play/` 沙盒的价值**：平时写组件调样式、测键盘交互，直接起 `play/` 里的轻量 Vite 应用，热更新基本在几十毫秒级，比开着几十页 Markdown 的文档站爽快得多。
+
+## 二、同时支持全量注册和按需引入
+
+下游业务方用组件库通常有两种习惯：
+
+1. 快速起步时在 `main.ts` 里直接 `app.use(AcmeUI)`；
+2. 对包体积敏感时只写 `import { AcButton, AcDialog } from '@acme/ui'`。
+
+写一个不到 15 行的 `withInstall` 辅助函数，就能同时照顾这两种用法：
+
+```ts
+// packages/utils/install.ts
+import type { App, Component, Plugin } from 'vue'
+
+export type SFCWithInstall<T> = T & Plugin
+
+export function withInstall<T extends Component>(comp: T): SFCWithInstall<T> {
+  ;(comp as SFCWithInstall<T>).install = (app: App) => {
+    const name = (comp as { name?: string }).name
+    if (name)
+      app.component(name, comp)
+  }
+  return comp as SFCWithInstall<T>
+}
+```
+
+每个组件目录导出时套一层 `withInstall`（Vue 3.3+ 直接在 `<script setup>` 里用 `defineOptions({ name: 'AcButton' })` 声明组件名）：
+
+```ts
+// packages/components/button/index.ts
+import { withInstall } from '@acme/utils'
+import Button from './Button.vue'
+
+export const AcButton = withInstall(Button)
+export type { ButtonProps } from './types'
+export default AcButton
+```
+
+然后聚合包 `packages/ui/index.ts` 把所有组件拼成一个总插件，同时保留具名导出：
+
+```ts
+import type { App, Plugin } from 'vue'
+import { AcButton } from '@acme/components/button'
+import { AcDialog } from '@acme/components/dialog'
+
+export * from '@acme/components/button'
+export * from '@acme/components/dialog'
+
+const components: Plugin[] = [AcButton, AcDialog]
+
+export default {
+  install(app: App) {
+    for (const comp of components)
+      app.use(comp)
+  },
+}
+```
+
+如果业务方走全量注册，别忘了顺手在入口类型里补一份 `GlobalComponents` 声明，否则业务方在 `.vue` 模板里敲 `<AcButton>` 时 IDE（Volar）不会给出 Props 自动补全：
+
+```ts
+// packages/ui/global.d.ts
+import type { AcButton, AcDialog } from './index'
+
+declare module 'vue' {
+  export interface GlobalComponents {
+    AcButton: typeof AcButton
+    AcDialog: typeof AcDialog
+  }
+}
+```
+
+## 三、踩坑对照：为什么别只打一个大 `index.js`
+
+很多人第一次用 Vite Library Mode 打包，照着官方文档配个 `entry: 'index.ts'`，最后产物只有两个文件：`dist/acme-ui.es.js` 和 `dist/style.css`。
+
+小玩具库这么打没问题，但真上生产很快会撞到两个硬伤：
+
+- **Tree-Shaking 效果打折**：所有组件和工具函数揉在一个文件里，一旦某个组件带了模块顶层副作用（或者样式通过 JS 注入），业务方只引了一个 `AcButton`，结果把整个 `AcDialog` 和 Floating UI 都带进了首屏 bundle。
+- **样式无法按需拆离**：只有一个全局 `style.css`，以后组件涨到四五十个，哪怕页面只放了个标签页，也得把全部组件的 CSS 一口吞下。
+
+更稳妥的工程产物方案是 **ESM 保留原始目录结构（`preserveModules: true`）+ 独立类型文件（`.d.ts`）+ 主题样式单独输出**：
+
+```ts
+// packages/ui/vite.config.ts
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite'
+import dts from 'vite-plugin-dts'
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    dts({
+      entryRoot: '../components',
+      outDir: 'dist/es',
+      tsconfigPath: '../../tsconfig.json',
+      // 跳过测试与沙盒文件，避免把无关声明打进产物
+      exclude: ['**/*.test.ts', '**/__tests__/**'],
+    }),
+  ],
+  build: {
+    emptyOutDir: true,
+    cssCodeSplit: true,
+    lib: {
+      entry: './index.ts',
+    },
+    rollupOptions: {
+      // 宿主框架和第三方底层库必须标记为 external，绝不能打进组件库产物
+      external: ['vue', /^reka-ui/, /^@floating-ui/],
+      output: [
+        {
+          format: 'es',
+          dir: 'dist/es',
+          preserveModules: true,
+          preserveModulesRoot: '..',
+          entryFileNames: '[name].mjs',
+        },
+        {
+          format: 'cjs',
+          dir: 'dist/lib',
+          preserveModules: true,
+          preserveModulesRoot: '..',
+          entryFileNames: '[name].cjs',
+          exports: 'named',
+        },
+      ],
+    },
+  },
+})
+```
+
+如果下游项目全部是现代 Vite / Webpack 5 环境，其实完全可以**只出 ESM**，把构建速度和包体积再砍掉一半；只有确定还要兼容旧版 Node CJS 工具链时，再保留上面那段 `cjs` 输出。
+
+## 四、`package.json` 导出契约里的四个关键字段
+
+产物打得再漂亮，`package.json` 没配对，下游照样报找不到类型或 Tree-Shaking 失效。这四个字段一定要逐个核对：
+
+```json
+{
+  "name": "@acme/ui",
+  "version": "0.1.0",
+  "type": "module",
+  "files": ["dist", "global.d.ts"],
+  "main": "./dist/lib/ui/index.cjs",
+  "module": "./dist/es/ui/index.mjs",
+  "types": "./dist/es/ui/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/es/ui/index.d.ts",
+      "import": "./dist/es/ui/index.mjs",
+      "require": "./dist/lib/ui/index.cjs"
+    },
+    "./theme.css": "./dist/theme/index.css",
+    "./global": "./global.d.ts"
+  },
+  "sideEffects": ["**/*.css"],
+  "peerDependencies": {
+    "vue": "^3.4.0"
+  }
+}
+```
+
+里面藏着几个实际踩过的小坑：
+
+1. **`exports` 里 `"types"` 必须写在最前面**：TypeScript 解析 `exports` 条件导出时是按顺序匹配的，把 `types` 放在 `import` 后面，有些老版本 TS 会直接忽略类型路径。
+2. **`sideEffects` 千万别直接写 `false`**：如果组件库导出里含 CSS 文件，写成 `false` 会让某些打包器直接把 `import '@acme/ui/theme.css'` 当成无副作用代码删掉，老老实实写成 `["**/*.css"]` 最安全。
+3. **`vue` 必须放进 `peerDependencies` 而不是 `dependencies`**：否则业务项目里装出两份不同小版本的 Vue 实例，运行期直接炸 `inject()` 失效或响应式断链。
+4. **`files` 白名单**：发包前一定要用 `pnpm pack --dry-run` 看一眼清单，确认只包含 `dist/` 和必要声明文件，别把测试截图或本地配置发了出去。
+
+工程骨架和打包链路理顺之后，下一篇我们来解决最决定组件库颜值和一致性的问题：**怎么把一套 UI 标准真正写进 Design Tokens 与 CSS 标尺里**。

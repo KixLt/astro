@@ -1,0 +1,121 @@
+---
+title: 用 pretext 把 Bad Apple 塞进博客 Banner：从二进制帧到循环歌词排版
+description: 记录用 @chenglou/pretext 与二进制水平区间数据，在 Canvas Banner 里实时渲染 30fps 循环歌词版 Bad Apple 的全过程
+pubDate: 2026-04-28
+tags: [前端, Canvas, typescript, 博客]
+category: 视觉实验
+---
+
+做博客顶部 Banner 的时候，手里刚好存着一份处理好的 Bad Apple 数据集：一个 `frames.bin` 二进制帧文件、两份日/英歌词纯文本，外加一条 `audio.m4a` 音轨。
+
+既然不想放个几十兆的 MP4 拖垮加载，干脆直接用 Canvas 把它做成字符画播放器，而且不是传统的 `@#%.*` 灰度字符，而是**让 Bad Apple 自己的日/英歌词铺满整张画布，用字重和明暗把黑白剪影勾出来**。
+
+整套播放器最后落在 `src/utils/AArender.ts` 里，顺着数据流从底向上捋一遍当时怎么搭的。
+
+## 1. 先看 `frames.bin`：6955 帧其实只存了“水平区间”
+
+如果把 6955 帧画面当像素阵列存下来，体积会大得离谱。但 Bad Apple 本身就是极高对比度的纯黑白剪影，每一行无非是“从 `x0` 到 `x1` 是黑，接着从 `x1` 到 `x2` 是白”的若干水平色带。
+
+所以 `frames.bin` 压根没有存像素，而是用连续的 `Uint16LE` 按帧打包成行程区间：
+
+```text
+[spanCount] [row, val, x0, x1] [row, val, x0, x1] ...
+```
+
+- `row`：源行号（`0..119`，按升序排列）
+- `val`：`0` 代表暗区，`1` 代表亮区
+- `x0` / `x1`：归一化到 `0..1000` 的水平起止坐标，绘制时乘一个 `canvasWidth / 1000` 就能适配任意宽度的屏幕
+
+文件加载下来后，`parseFramesBin` 只需要扫一遍记录每一帧在 `Uint16Array` 里的起始下标 `frameOffsets`：
+
+```ts
+export function parseFramesBin(buffer: ArrayBuffer): BadAppleFrameData {
+  const data = new Uint16Array(buffer)
+  const offsets: number[] = []
+  let offset = 0
+  let maxRow = 0
+
+  while (offset < data.length) {
+    const count = data[offset]!
+    const nextOffset = offset + 1 + count * 4
+    if (nextOffset > data.length)
+      break
+
+    offsets.push(offset)
+    if (count > 0) {
+      const lastRow = data[nextOffset - 4]!
+      if (lastRow > maxRow)
+        maxRow = lastRow
+    }
+    offset = nextOffset
+  }
+
+  return {
+    data,
+    frameOffsets: Uint32Array.from(offsets),
+    frameCount: offsets.length,
+    sourceRows: maxRow + 1 || 120,
+  }
+}
+```
+
+渲染某一帧时，通过 `frameOffsets[frameIndex]` O(1) 定位到帧头；又因为区间按 `row` 升序排列，遍历显示行的时候只用一个递增指针 `spanIdx` 往前推就能对齐目标源行，完全不用每帧拆对象分配内存。
+
+## 2. 为什么用 `@chenglou/pretext` 算排版
+
+把歌词塞进这些水平区间，真正棘手的地方在于**每个区间的宽度每一帧都在剧烈变化**。
+
+同样是第 40 行，这一帧可能被剪影切成了 5 段宽窄不一的 `[x0, x1]`，下一帧又变成 2 段。如果每帧在 Canvas 里循环调 `ctx.measureText()` 逐字试探能不能放下，30fps × 60 行 × 若干区间，主线程光测字宽就要吃掉一大截时间。
+
+项目里正好引入了 `@chenglou/pretext`，它的用法刚好切中这个场景：
+
+1. 在初始化或窗口 `resize` 时，把歌词文本和字体字符串交给 `prepareWithSegments(text, font)` 预先切好段、缓存字宽；
+2. 真到每帧渲染循环里，只需要维护一个共享的 `LayoutCursor`，遇到多宽的区间就调一次 `layoutNextLine(prepared, cursor, spanW)`，拿到刚好塞满这段宽度的文本片段，然后 `ctx.fillText` 画上去、把游标推到 `line.end` 接着排下一段。
+
+亮区（`val === 1`）用粗体亮白文字加一层淡淡的 `rgba(241, 245, 249, 0.16)` 底块提轮廓，暗区（`val === 0`）用细体低对比暗灰文字继续接着同一个游标往后排。这样哪怕全黑画面，背后也有一层若隐若现流动的歌词纹理，不会突然黑成一块死板。
+
+## 3. 画面从“能播”修到“顺眼”的三处小手术
+
+初版跑通的时候虽然剪影能认出来，但凑近看满屏都是别扭的缝隙，后来连修三个细节画面一下就紧实了：
+
+### 英文整词换行导致窄区间留空洞
+
+日文每个字都能随时折行，但切到英文歌词后，遇到一个只有 30px 宽的剪影边缘，比如接下来是 `everything` 这个长词，排版引擎放不下就会直接跳过，结果边缘锯齿处全是黑洞。
+
+解决办法挺土但非常有效——在 `normalizeLyricText` 里把非空格字符之间全插上零宽空格 `\u200B`，允许 `pretext` 在任意字符边界切开，画到 Canvas 前再把 `\u200B` 去掉。
+
+### 歌词排到末尾突然断行留白
+
+一份完整歌词也就几百个字，高分辨率 Banner 一帧就能消耗掉上千字符，游标一撞到歌词末尾就会提前结束，行尾出现一块缺口。
+
+于是在 `createCyclicStream` 里把歌词先铺长到超过单行屏幕宽度，再做了一次**双周期拼接**（`cycle + sep + cycle`），记下第一周期的段数 `cycleSegmentCount`。每次调用 `layoutNextLine` 之前，把游标取模折返到 `[0, cycleSegmentCount)` 区间内：
+
+```ts
+function wrapCursor(cursor: LayoutCursor, cycleSegmentCount: number): LayoutCursor {
+  if (cursor.segmentIndex < cycleSegmentCount)
+    return cursor
+  return {
+    segmentIndex: cursor.segmentIndex % cycleSegmentCount,
+    graphemeIndex: cursor.graphemeIndex,
+  }
+}
+```
+
+这样不管游标落在第一周期的哪一个字，它后面永远紧跟着完整的一遍第二周期，跨结尾衔接可以在单次 `layoutNextLine` 内无缝完成。
+
+### 比单个字还窄的边角缝隙
+
+有时候一个亮暗交界处的 `spanW` 只有四五像素，连一个完整字符都放不下。直接丢弃的话，人物边缘会出现细碎的纵向黑裂纹。
+
+最后在 `fillCyclicSpan` 里给这种情况补了局部裁剪绘制——用 `ctx.rect(drawX, y, remaining, rowH)` 配合 `ctx.clip()` 只画出下一个字落在该区间里的那一小截，既严丝合缝补齐了锯齿，又绝不会越界污染旁边的明暗区域。
+
+## 4. 音画同步和响应尺寸
+
+浏览器默认禁止未交互自动发声，所以播放器进页面默认静音自动播动画，顶部导航栏的显示设置面板里可以随时切换静音、暂停、日/英歌词，或者直接把 Banner 切回静态壁纸模式。
+
+时钟同步分两种状态走：
+
+- **静音时**：以 `performance.now() - startTimestamp` 按 30fps 换算当前帧号；
+- **开声播放时**：直接改用 `audio.currentTime * fps` 当主时钟，反向校准 `startTimestamp`，这样哪怕切到后台标签页再切回来，画面也能一把追回鼓点，不会越播越漂。
+
+最后套个 `ResizeObserver` 盯着 Canvas 尺寸变化，按 `MIN_ROW_HEIGHT = 9` 动态限制最大显示行数 `displayRows`，手机竖屏上字号不会缩成蚂蚁，桌面宽屏又能吃到完整的清晰度。

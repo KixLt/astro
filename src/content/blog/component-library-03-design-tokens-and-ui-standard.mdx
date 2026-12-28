@@ -1,0 +1,162 @@
+---
+title: 组件库实战（三）：把 UI 规范写进代码——Design Tokens 与视觉标尺
+description: 从零搭建前端组件库系列第三篇：三层 Design Tokens 架构、零闪烁亮暗主题、间距高度与 z-index 硬标尺，以及交互六态与 BEM 命名空间
+pubDate: 2026-06-08
+tags: [前端, 组件库, CSS, 设计系统]
+category: 组件库实战
+---
+
+很多团队做组件库时，都会先让设计师出一份精美的 Figma 规范文档：主色是什么、圆角多大、阴影几像素。结果开发落地两个月后，把所有页面拉到一起看，依然像拼装出来的——按钮边框一个 `#e5e7eb` 一个 `#e2e8f0`，弹窗遮罩把 Toast 盖在了下面，暗黑模式切过去一半文字黑得看不见。
+
+根本原因其实很简单：**停留在文档里的视觉规范是没有约束力的。真正能活下来的 UI 标准，必须被翻译成 CSS 变量（Design Tokens）、固定标尺和组件命名空间，直接嵌进代码里。**
+
+> 本文为《组件库实战》第 3 篇 · 上一篇：[pnpm Monorepo 骨架、多格式打包与按需加载](/astro/blog/component-library-02-monorepo-and-build) · 下一篇：[写好一个组件——API 设计契约、Headless 封装与无障碍](/astro/blog/component-library-04-component-api-and-headless)
+
+## 一、三层 Design Tokens：为什么不能让组件直接写色号
+
+如果业务和组件源码里直接写 `color: #3f5efb` 或 `background: #1d1d1f`，换一套品牌主题或者补暗黑模式，就得全仓正则替换，改完还漏掉一堆悬停态和边框色。
+
+成熟的组件库都会把视觉变量按职责拆成**三层**：
+
+1. **Primitive（基础色板层）**：只描述客观视觉值，不含任何业务语义，比如 `--ui-gray-100`、`--ui-blue-500`、`--ui-radius-2: 8px`。**组件源码禁止直接引用这一层。**
+2. **Semantic（语义令牌层）**：真正给组件用的名字，描述“这个值用在什么角色上”，比如 `--ui-bg-page`、`--ui-bg-surface`、`--ui-text-primary`、`--ui-text-muted`、`--ui-border-subtle`、`--ui-accent`、`--ui-danger`。**亮暗模式和换肤只改这一层的映射。**
+3. **Component（组件令牌层）**：只对确实需要外部微调的少量局部属性暴露，比如 `--ui-btn-radius: var(--ui-radius-md)`，平时保持克制，避免变量爆炸。
+
+用现代 CSS 的 `color-scheme` + `light-dark()`（配合 `[data-theme]` 显式切换）写出来的语义层非常清爽：
+
+```css
+/* packages/theme/tokens.css */
+:root {
+  color-scheme: light dark;
+
+  /* 品牌主色色相，改这一个数字就能全站动态换肤 */
+  --ui-hue: 245;
+
+  /* Primitive 基础标尺 */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-6: 24px;
+
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 14px;
+  --ui-radius-pill: 999px;
+
+  /* Semantic 语义层：亮暗模式一处收口 */
+  --ui-bg-page: light-dark(#f5f5f7, #111214);
+  --ui-bg-surface: light-dark(#ffffff, #1c1d21);
+  --ui-bg-elevated: light-dark(#eef0f4, #26282e);
+  --ui-text-primary: light-dark(#18181b, #f4f4f5);
+  --ui-text-muted: light-dark(#64748b, #9ca3af);
+  --ui-border-subtle: light-dark(rgba(15, 23, 42, 0.1), rgba(255, 255, 255, 0.12));
+
+  --ui-accent: light-dark(
+    hsl(var(--ui-hue) 78% 54%),
+    hsl(var(--ui-hue) 78% 68%)
+  );
+  --ui-accent-soft: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+  --ui-danger: light-dark(#dc2626, #f87171);
+  --ui-success: light-dark(#16a34a, #4ade80);
+}
+
+/* 兼容手动切换亮/暗，无需写两遍庞大的覆盖表 */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+```
+
+这套写法有个很舒服的好处：不管是跟随系统偏好还是用户手动切主题，只需要在 HTML 头部同步脚本里把 `data-theme` 设好，浏览器首帧直接渲染正确色板，不会出现“先闪一下大白屏再变暗”的 FOUC 闪烁。
+
+## 二、把“长得齐整”变成硬数字：四把核心标尺
+
+组件库看起来专不专业，80% 取决于相邻组件摆在一起齐不齐整。建议在开工前就把这四把硬标尺定死：
+
+### 1. 间距与控件高度标尺
+
+- **间距一律走 `4px` 基准栅格**（`4 / 8 / 12 / 16 / 20 / 24 / 32`），拒绝 `7px`、`13px` 这种拍脑袋数字。
+- **同排表单控件锁死同一套高度阶梯**：`Button`、`Input`、`Select`、`DatePicker` 经常横着拼成一行搜索栏，只要全部严格遵循同一组高度：
+  - `sm`：`28px`（表格行内操作、紧凑工具栏）
+  - `md`：`36px`（默认表单与操作区）
+  - `lg`：`44px`（登录页、强调 CTA）
+  无论业务怎么混拼，上下边缘永远严丝合缝。
+
+### 2. 字号与数字排版
+
+- 正文基准固定 `14px`（`line-height: 1.5`），辅助说明 `12px`，卡片标题 `16px`，弹窗标题 `18px`。
+- 凡是涉及价格、计数、分页页码、倒计时和表格数字列的组件，统一默认加上 `font-variant-numeric: tabular-nums`，数字刷新时宽度不抖动。
+
+### 3. 层次表达二选一，别混着用
+
+卡片和浮层的边界主要有两种视觉语言：
+
+- **描边系**：靠 `1px solid var(--ui-border-subtle)` 划分边界，配合极轻的阴影，适合信息密集的开发者工具与管理后台；
+- **色调表面系**：去掉常规边框，靠 `page → surface → elevated` 三档明度差加柔和环境阴影区分层次，观感更通透现代。
+
+两种都好看，最忌讳的是同一个库里一半组件带 1px 硬黑框、另一半无边框配大阴影。一开始就和设计师拍板选定一种，写进基础表面 Mixin 里复用。
+
+### 4. `z-index` 层级常量表
+
+把全局层级收成固定阶梯，严禁在组件里随手写 `z-index: 9999`：
+
+```css
+:root {
+  --ui-z-sticky: 100;    /* 吸顶表头 / 导航栏 */
+  --ui-z-dropdown: 200;  /* Select / Popover / Dropdown */
+  --ui-z-drawer: 300;    /* 侧滑抽屉 */
+  --ui-z-modal: 400;     /* Dialog 模态弹窗 */
+  --ui-z-toast: 500;     /* 全局 Toast / Notification */
+  --ui-z-tooltip: 600;   /* Tooltip 轻提示 */
+}
+```
+
+## 三、交互六态与动态克制
+
+视觉规范不止是静止时的截图，更体现在交互反馈是否一致。组件库里每一个可点击、可聚焦的控件，都应该在设计评审时把六种状态补齐：
+
+1. **Default（默认态）**：清晰区分主按钮、次按钮和文字按钮的视觉权重；
+2. **Hover（悬停态）**：优先用 `color-mix()` 微调背景或边框明度，过渡控制在 `150ms–200ms`，不要给普通按钮加夸张的弹跳缩放；
+3. **Active（按下态）**：轻微压暗或 `scale(0.98)` 给出确认感；
+4. **Focus-visible（键盘聚焦态）**：**千万别写 `outline: none` 一刀切**！用 `:focus-visible` 给出一圈 `2px solid var(--ui-accent)` 的 `outline`（配 `outline-offset: 2px`），鼠标点击不露痕迹，键盘 Tab 切过去一目了然；
+5. **Disabled（禁用态）**：降低对比度（如 `opacity: 0.45`）配 `cursor: not-allowed`，同时**必须在逻辑层拦截点击**；
+6. **Loading（加载态）**：展示轻量旋转指示器并禁用重复触发，尽量保持按钮原有宽度不塌缩。
+
+另外别忘了给所有位移动效加一条兜底：
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+```
+
+## 四、命名空间：防止组件样式和业务打架
+
+组件库是被塞进别人项目里跑的，类名如果叫 `.button`、`.header`、`.active`，分分钟会被业务方的全局 CSS 覆写得面目全非。
+
+参考 Element Plus 的做法，在 `@acme/utils` 里写一个极轻的 BEM 命名空间 Hook `useNamespace`：
+
+```ts
+// packages/utils/namespace.ts
+const DEFAULT_PREFIX = 'ac'
+
+export function useNamespace(block: string) {
+  const b = (suffix = '') => (suffix ? `${DEFAULT_PREFIX}-${block}-${suffix}` : `${DEFAULT_PREFIX}-${block}`)
+  const e = (element: string) => `${DEFAULT_PREFIX}-${block}__${element}`
+  const m = (modifier: string) => `${DEFAULT_PREFIX}-${block}--${modifier}`
+  const is = (name: string, state?: boolean) => (state ? `is-${name}` : '')
+
+  return { b, e, m, is }
+}
+```
+
+组件里生成出来就是干净统一的 `.ac-button`、`.ac-button__icon`、`.ac-button--primary`、`.is-loading`。再配合 `stylelint` 禁止组件样式里出现裸写十六进制色值和非法 `z-index`，这套 UI 标准才算真正长了牙齿。
+
+视觉底座定稳之后，下一篇进入最核心的编码环节：**怎么设计一套不翻车的组件 API，并分别手把手拆解基础组件与 Headless 复杂浮层的实现**。

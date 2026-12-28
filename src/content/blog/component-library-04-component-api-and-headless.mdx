@@ -1,0 +1,221 @@
+---
+title: 组件库实战（四）：写好一个组件——API 设计契约、Headless 封装与无障碍
+description: 从零搭建前端组件库系列第四篇：梳理跨组件 API 命名铁律与反模式，分别拆解基础组件 Button 和 Headless 复杂浮层 Dialog 的实战代码
+pubDate: 2026-06-11
+tags: [前端, 组件库, Vue, typescript, 无障碍]
+category: 组件库实战
+---
+
+前三篇搭好了骨架和视觉标尺，终于轮到写组件本身。
+
+写业务组件和写组件库组件最大的差别，在于**业务组件只要当前页面能跑就行，而组件库组件是会被十几个素未谋面的同事用各种奇奇怪怪的姿势调用的**。API 稍微设计得别扭一点，后续为了兼容老版本，一个丑陋的 Prop 名字可能要背上三年。
+
+> 本文为《组件库实战》第 4 篇 · 上一篇：[把 UI 规范写进代码——Design Tokens 与视觉标尺](/astro/blog/component-library-03-design-tokens-and-ui-standard) · 下一篇：[组件文档站、测试防线与 Changesets 自动化发版](/astro/blog/component-library-05-docs-testing-and-release)
+
+## 一、写组件之前先立五条 API 契约
+
+视觉统一靠 Token，**用起来顺不顺手全靠 API 一致性**。动手前先把这五条钉死，能少掉一大半返工：
+
+1. **命名跨组件对齐**：尺寸全库统一叫 `size`（`sm | md | lg`），形态变体统一叫 `variant`（`solid | outline | ghost | text`），语义色统一叫 `tone`（`primary | neutral | success | danger`）。最忌讳按钮叫 `type="ghost"`、标签叫 `theme="plain"`、提示框又叫 `mode="outlined"`。
+2. **用组合插槽替代布尔开关爆炸**：不要给组件堆几十个 `showHeader`、`leftIcon`、`rightIcon`、`titleText` 之类的配置项。一旦业务要往标题旁边加个角标，你的配置表立刻崩盘；提供 `header` / `default` / `footer` / `prefix` / `suffix` 具名插槽，扩展性直接拉满。
+3. **支持受控与非受控双模式**：像 `Dialog`、`Tabs`、`Switch` 这类带内部状态的组件，既要支持外部用 `v-model` 精确接管，也要允许简单场景只传一个 `defaultValue` / `defaultOpen` 由组件内部自己管状态。
+4. **尊重原生 HTML 能力**：封装按钮时别吞掉原生的 `type`、`form`、`aria-label`、`tabindex`，合理利用 Vue 的 `$attrs` 透传和 `defineExpose` 暴露底层 DOM / 方法。
+5. **用联合类型而非松散字符串**：TypeScript 里明确收窄到 `'sm' | 'md' | 'lg'`，写错一个字母编译期直接标红。
+
+一份直观的“好 / 坏 API”对照表：
+
+| 场景 | 反模式（容易膨胀难维护） | 推荐写法（正交、好记、易扩展） |
+| :--- | :--- | :--- |
+| 按钮样式 | `primary`、`isOutline`、`isGhost`、`danger` 四个互斥布尔值 | `variant="outline" tone="danger"` 两个正交维度 |
+| 带图标按钮 | `icon="search" iconPosition="left"` | `<AcButton><template #prefix>...</template>搜索</AcButton>` |
+| 禁用提交 | 只改灰样式，依然派发 `@click` | 组件内统一拦截 `disabled \|\| loading`，并同步原生 `disabled` / `aria-busy` |
+| 弹窗开关 | 自定义 `visible` + `@close` + `@onCancel` | 标准 `v-model:open`，配合 `@confirm` 等语义事件 |
+
+## 二、实战一：从零写一个扎实的原子组件 `AcButton`
+
+按钮看着最简单，但实际细节一点不少——比如表单里没写 `type="button"` 会莫名触发整页提交、加载态旋转图标一出现按钮宽度突然跳一下、禁用态键盘回车还能误触发。
+
+下面是一份精简但够上生产的 Vue 3 实现：
+
+```vue
+<!-- packages/components/button/Button.vue -->
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useNamespace } from '@acme/utils'
+
+defineOptions({ name: 'AcButton' })
+
+export interface ButtonProps {
+  variant?: 'solid' | 'outline' | 'ghost' | 'text'
+  tone?: 'primary' | 'neutral' | 'danger'
+  size?: 'sm' | 'md' | 'lg'
+  nativeType?: 'button' | 'submit' | 'reset'
+  disabled?: boolean
+  loading?: boolean
+  block?: boolean
+}
+
+const props = withDefaults(defineProps<ButtonProps>(), {
+  variant: 'solid',
+  tone: 'primary',
+  size: 'md',
+  nativeType: 'button',
+  disabled: false,
+  loading: false,
+  block: false,
+})
+
+const emit = defineEmits<{
+  click: [event: MouseEvent]
+}>()
+
+const ns = useNamespace('button')
+const isDisabled = computed(() => props.disabled || props.loading)
+
+function onClick(event: MouseEvent) {
+  if (isDisabled.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
+  emit('click', event)
+}
+</script>
+
+<template>
+  <button
+    :type="nativeType"
+    :disabled="isDisabled"
+    :aria-disabled="isDisabled || undefined"
+    :aria-busy="loading || undefined"
+    :class="[
+      ns.b(),
+      ns.m(variant),
+      ns.m(tone),
+      ns.m(size),
+      ns.is('disabled', isDisabled),
+      ns.is('loading', loading),
+      ns.is('block', block),
+    ]"
+    @click="onClick"
+  >
+    <span v-if="loading" :class="ns.e('spinner')" aria-hidden="true" />
+    <span v-else-if="$slots.prefix" :class="ns.e('icon')">
+      <slot name="prefix" />
+    </span>
+    <span :class="ns.e('label')">
+      <slot />
+    </span>
+    <span v-if="$slots.suffix" :class="ns.e('icon')">
+      <slot name="suffix" />
+    </span>
+  </button>
+</template>
+```
+
+留意几个看似不起眼、但真在线上救过命的细节：
+
+- **`nativeType` 默认 `'button'`**：原生 `<button>` 在 `<form>` 里的默认类型其实是 `submit`，组件库里不改默认值，业务方放个“取消”按钮一点直接提交表单。
+- **`isDisabled` 同时覆盖 `disabled` 与 `loading`**：在逻辑和 DOM 属性两处双保险，既拦鼠标连点，也拦键盘重复敲 `Enter`。
+- **补齐 `aria-busy`**：屏幕阅读器用户点完提交后能感知到按钮正在处理中。
+
+## 三、实战二：复杂浮层为什么借 Headless 底座（以 `AcDialog` 为例）
+
+写完按钮之后，很多人会顺手自己手撸一个 `Dialog`：放个 `Teleport to="body"`，加一层半透明黑色遮罩，中间摆个居中白卡片，看起来半小时就搞定了。
+
+真丢进复杂业务里用一周，五个经典暗坑立刻排队找上门：
+
+1. **焦点乱跑（缺 Focus Trap）**：弹窗开着，用户按 `Tab` 键居然把焦点切到了遮罩背后的页面输入框里；
+2. **焦点丢失**：按 `Esc` 关掉弹窗后，焦点没回到当初点击的那个触发按钮，键盘用户彻底迷失；
+3. **滚动穿透**：弹窗内容滚到底，外层页面开始跟着滚，移动端尤其难看；
+4. **嵌套弹窗冲突**：弹窗 A 里又弹了个二次确认框 B，一按 `Esc` 把两个全关了；
+5. **屏幕阅读器不可读**：没给弹窗挂 `role="dialog"`、`aria-modal="true"`、`aria-labelledby` 与 `aria-describedby`。
+
+> **插一句原生 HTML 方案的现状**：现代浏览器现在已经原生支持 `<dialog>`（配 `showModal()`）和 `Popover API`，简单场景下确实能省掉不少代码。但在需要细腻进出场动画、统一旧浏览器兼容、或者同时要做 `Select` / `Dropdown` / `Tabs` / `Tooltip` 全家桶键盘交互时，直接基于 **Reka UI（原 Radix Vue）** 做一层极薄的视觉和 API 封装依然是最稳的选择。
+
+把 Reka UI 的 `Dialog` 原语包成我们自己的 `AcDialog`，代码非常干净——底层行为全交给它，对外暴露的则是完全符合公司习惯的精简 API：
+
+```vue
+<!-- packages/components/dialog/Dialog.vue -->
+<script setup lang="ts">
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+} from 'reka-ui'
+import { useNamespace } from '@acme/utils'
+
+defineOptions({ name: 'AcDialog' })
+
+const props = withDefaults(defineProps<{
+  open?: boolean
+  title?: string
+  description?: string
+  width?: string
+  closeOnOverlay?: boolean
+}>(), {
+  open: false,
+  width: '480px',
+  closeOnOverlay: true,
+})
+
+const emit = defineEmits<{
+  'update:open': [value: boolean]
+}>()
+
+const ns = useNamespace('dialog')
+
+function onInteractOutside(event: Event) {
+  if (!props.closeOnOverlay)
+    event.preventDefault()
+}
+</script>
+
+<template>
+  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+    <DialogPortal>
+      <DialogOverlay :class="ns.e('overlay')" />
+      <DialogContent
+        :class="ns.e('panel')"
+        :style="{ maxWidth: width }"
+        @interact-outside="onInteractOutside"
+      >
+        <header v-if="title || $slots.header" :class="ns.e('header')">
+          <slot name="header">
+            <DialogTitle :class="ns.e('title')">
+              {{ title }}
+            </DialogTitle>
+          </slot>
+          <DialogClose :class="ns.e('close')" aria-label="关闭弹窗">
+            ✕
+          </DialogClose>
+        </header>
+
+        <DialogDescription v-if="description" :class="ns.e('desc')">
+          {{ description }}
+        </DialogDescription>
+
+        <div :class="ns.e('body')">
+          <slot />
+        </div>
+
+        <footer v-if="$slots.footer" :class="ns.e('footer')">
+          <slot name="footer" />
+        </footer>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
+</template>
+```
+
+你看这套包装的优势非常明显：
+
+- 业务方**完全不需要知道底层用的是 Reka UI**，将来哪天浏览器原生 `<dialog>` 彻底成熟你想换掉底层，只要保持 `AcDialog` 的 Props 和插槽不变，业务代码一行都不用改；
+- 焦点锁定、焦点回退、多层 `Esc` 栈管理、遮罩点击拦截、无障碍角色关联一次性全部拿齐；
+- 样式完全走上篇定好的 `--ui-bg-surface`、`--ui-radius-lg`、`--ui-z-modal` 语义 Token，和 `AcButton` 天然长成一家人。
+
+组件写扎实之后，最后一步决定这套库能不能真正在团队里推得开：**怎么把文档站写活、给核心组件加上靠谱的测试护栏，以及用 Changesets 把发版彻底自动化**。这就是收官篇的内容。

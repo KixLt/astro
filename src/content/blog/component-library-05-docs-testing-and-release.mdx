@@ -1,0 +1,157 @@
+---
+title: 组件库实战（五）：组件文档站、测试防线与 Changesets 自动化发版
+description: 从零搭建前端组件库系列收官篇：VitePress 实时文档站与自动提取 API 表、Vitest 实用测试策略、Changesets 语义化发版及首发自检清单
+pubDate: 2026-06-14
+tags: [前端, 组件库, VitePress, 测试, 工程化]
+category: 组件库实战
+---
+
+组件代码写得再漂亮，只要下面三件事有一件没做好，在团队里照样推不动：
+
+1. **文档和源码脱节**：同事照着文档抄了个 Prop，跑起来发现早改名了；
+2. **不敢改老代码**：顺手调了一下 Token 或 `Input` 样式，结果把上线半年的下单页表单改崩了；
+3. **发版全靠手工**：手动改版本号、忘了写变更日志，业务方升了个小版本直接遇到破坏性改动。
+
+最后一篇就把**文档、测试、发版**这三条交付闭环一次收口。
+
+> 本文为《组件库实战》第 5 篇（终篇） · 上一篇：[写好一个组件——API 设计契约、Headless 封装与无障碍](/astro/blog/component-library-04-component-api-and-headless) · 回到总览：[先别急着写 Button，把技术路线和边界想明白](/astro/blog/build-component-library-from-scratch)
+
+## 一、组件文档站：让 Demo 和源码永远是同一份代码
+
+### VitePress 还是 Storybook？
+
+做业务组件库文档，这两个工具几乎每次都会被拉出来对比：
+
+- **VitePress**：Markdown 原生驱动、静态构建极快、中文搜索和目录体验非常舒服，写“何时使用 + 实时示例 + API 表格 + 迁移指南”一气呵成，**最适合作为面向业务开发的正式文档站**。
+- **Storybook**：强项在单组件隔离调试、Controls 面板实时拨参以及配合设计同学做视觉验收；但当成使用手册来读略显沉重。
+
+小中型团队直接上 **VitePress** 就够了；如果团队重度依赖设计走查，可以再按需补 Playwright 截图测试或 Storybook。
+
+### 核心技巧：实时渲染 + 源码自动同源
+
+千万不要在 Markdown 里手写两遍代码（上面贴一段真组件，下面再手拷一段 ` ```vue ` 代码块），改两次肯定对不上。
+
+标准做法是把每个示例单独写成真实的 `.vue` 文件（如 `docs/demos/button/basic.vue`），再写一个轻量的 `<DemoPreview>` 包装组件，利用 Vite 的 `?raw` 后缀同时导入**可执行组件**和**原始源码字符串**：
+
+```vue
+<!-- docs/.vitepress/components/DemoPreview.vue（核心思路） -->
+<script setup lang="ts">
+import { ref } from 'vue'
+
+defineProps<{
+  source: string
+}>()
+
+const expanded = ref(false)
+const copied = ref(false)
+
+async function copyCode(code: string) {
+  await navigator.clipboard.writeText(code)
+  copied.value = true
+  setTimeout(() => { copied.value = false }, 1500)
+}
+</script>
+
+<template>
+  <div class="demo-box">
+    <div class="demo-box__stage">
+      <slot />
+    </div>
+    <div class="demo-box__bar">
+      <button type="button" @click="copyCode(source)">
+        {{ copied ? '已复制' : '复制代码' }}
+      </button>
+      <button type="button" @click="expanded = !expanded">
+        {{ expanded ? '收起源码' : '查看源码' }}
+      </button>
+    </div>
+    <pre v-if="expanded" class="demo-box__code"><code>{{ source }}</code></pre>
+  </div>
+</template>
+```
+
+进阶一点还可以配个十几行的 `markdown-it` 容器插件，在文档里只写 `::: demo button/basic :::`，构建期自动注入组件和 `?raw` 源码（或者直接用社区现成的 `vitepress-demo-preview`）。
+
+### 自动对齐 API 表格
+
+组件过了十个之后，手维护 Props 表格就会变成噩梦。可以直接用 Vue 官方生态的 **`vue-component-meta`**，在构建文档前跑一个小脚本扫一遍 `packages/components/*/*.vue`：它会读懂 TypeScript 接口、`withDefaults` 默认值和 JSDoc 注释，自动生成标准化的 Props / Events / Slots Markdown 表格。改完代码跑一下脚本，文档永远不过期。
+
+### 单篇组件文档的五段固定结构
+
+每个组件页尽量保持一致的阅读节奏，同事扫一眼就能找到答案：
+
+1. **一句话定位与使用边界**：比如明确写出“何时用 `Toast`，何时改用 `Dialog`”。
+2. **最小可运行 Demo**：5 行以内跑起来，零心智负担。
+3. **关键场景分块演示**：把尺寸、形态、禁用/加载态、异步表单结合各拆一个小 Demo，不要在一个示例里塞满二十个复选框。
+4. **API 参考表**：Props、Events、Slots 与开放覆写的 CSS Variables。
+5. **避坑备注**：比如依赖父容器定位、服务端渲染注意事项等。
+
+## 二、测试防线：不卷 100% 覆盖率，只守最值钱的三层
+
+前端组件库写测试最容易走两个极端：要么一行不写全靠人肉点，要么照着样式类名写一堆脆弱快照，改个 padding 挂掉五十个用例。
+
+性价比最高的是守住这三层：
+
+### 1. 行为单元测试（Vitest + `@vue/test-utils`）
+
+**只测“用户可见的交互行为与契约”，不测内部私有变量。** 拿上篇的 `AcButton` 举例，这几个用例写完也就三十行，但把最核心的回归全兜住了：
+
+```ts
+// packages/components/button/__tests__/button.test.ts
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { AcButton } from '../index'
+
+describe('AcButton', () => {
+  it('默认渲染为 type="button"，避免误触发表单提交', () => {
+    const wrapper = mount(AcButton, { slots: { default: '保存' } })
+    expect(wrapper.attributes('type')).toBe('button')
+    expect(wrapper.text()).toBe('保存')
+  })
+
+  it('disabled 或 loading 状态下拦截点击事件并设置 aria-busy', async () => {
+    const wrapper = mount(AcButton, {
+      props: { loading: true },
+      slots: { default: '提交中' },
+    })
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('click')).toBeUndefined()
+    expect(wrapper.attributes('aria-busy')).toBe('true')
+  })
+})
+```
+
+### 2. 产物冒烟测试
+
+很多时候源码跑单测全绿，一发包却因为 `package.json` 的 `exports` 路径写错或者漏了 `.d.ts`，业务项目一装就报红。在 CI 里加一步极简单的冒烟验证：打完包后跑一次 `pnpm pack`，在临时目录安装这个 `.tgz` 并执行一次 `tsc --noEmit` 和 `vite build`，能把 90% 的打包事故拦在发版前。
+
+### 3. 按需补充 Playwright 视觉回归
+
+像弹窗定位、暗黑模式对比度、表单控件对齐这类纯靠 jsdom 测不出来的视觉问题，用 Playwright 定期给 VitePress 的 Demo 页截一轮亮/暗双模式图做像素比对，改全局 Token 时心里踏实得多。
+
+## 三、Changesets 语义化版本与自动发版
+
+团队协作时最忌讳每个人在自己 PR 里手动去改 `package.json` 的 `version`——不仅天天在版本号上发生 Git 冲突，还经常忘了记 `CHANGELOG.md`。
+
+用 **`@changesets/cli`** 把发版变成标准流水线：
+
+1. **开发改完组件顺手记一笔**：执行 `pnpm changeset`，选受影响的包、选版本级别（修 Bug 选 `patch`、新增向后兼容功能选 `minor`、破坏性改动选 `major`），写一句给业务方看的人话描述，工具会在 `.changeset/` 下生成一条小 Markdown 文件随 PR 一起提交。
+2. **集中升版生成日志**：准备发版时执行 `pnpm changeset version`，它会自动消费掉 `.changeset/` 下的记录，算出所有关联包的新版本号、更新 `workspace` 内部版本依赖，并自动拼好漂亮的 `CHANGELOG.md`。
+3. **打 Tag / 合并主干触发 CI 发包**：GitLab CI 或 GitHub Actions 跑完 `lint` → `typecheck` → `test` → `build` 后，自动执行 `pnpm changeset publish` 推到公司私有 npm 仓（Verdaccio 或 GitLab Package Registry），并顺手把最新 VitePress 文档站同步部署上去。
+
+这样业务方每次想升级时，打开 `CHANGELOG` 一眼就知道升哪个版本安全、哪个版本有 Breaking Change。
+
+## 四、首发 `v0.1.0` 上线前自检清单
+
+把这五篇串下来，真准备发出第一个内测版本前，按这份清单打一遍勾：
+
+- [ ] **最小闭环齐全**：6～8 个核心基础组件均已在 `play/` 与真实业务页冒烟跑通；
+- [ ] **打包产物干净**：`pnpm pack --dry-run` 核对无冗余源码，`vue` 在 `peerDependencies` 中，无双份实例风险；
+- [ ] **按需引入与类型正常**：下游新建空 Vite + TS 项目安装后，Tree-Shaking 生效且 Volar 模板 Props 提示完整；
+- [ ] **双色主题无闪烁**：亮色、暗色及自定义 `--ui-hue` 下文字对比度均清晰可读；
+- [ ] **交互六态与键盘过关**：重点控件 `:focus-visible` 清晰，弹窗与下拉 `Tab` / `Esc` 行为正常；
+- [ ] **文档站可直达**：每个组件均有最小示例、实时源码复制与最新 API 表格；
+- [ ] **CI 门禁已开启**：MR 合并前强制通过 Lint、类型检查、Vitest 单测与打包校验；
+- [ ] **版本与回滚清晰**：已接入 Changesets，有明确的 Owner 和问题反馈入口。
+
+做到这一步，你的组件库就已经跨过了 90% 内部轮子中途夭折的坎。后面别贪快，跟着真实业务需求一个组件一个组件打磨，库自然会越用越顺手。

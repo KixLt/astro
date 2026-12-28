@@ -1,0 +1,88 @@
+---
+title: 不装插件库，150 行 Vite 虚拟模块同时接管 Astro 与 Vue 的 SVG 图标
+description: 写一个零第三方依赖的 Vite 虚拟模块插件，统一管理本地 SVG 图标，顺手解决 Vue 岛屿 SSR 水合告警并清零全站内联 svg
+pubDate: 2026-05-26
+tags: [typescript, Vite, Astro, Vue, 博客]
+category: 博客迁移
+---
+
+写博客组件写到中后期，项目里冒出来一个挺烦人的小毛病：导航栏的搜索/月亮/太阳、文章卡片和分页里的动效箭头、页脚的回到顶部、甚至 Banner 底部的四层水波，全都是散落在各个 `.vue` 和 `.astro` 文件里的内联 `<svg>`。
+
+模板一打开，半屏都是 `<path d="M...">` 和 `viewBox`，想改个箭头风格得翻七八个文件。但我又不想为了二十来个本地小图标装一整套图标库或者重型 Sprite 插件——况且 Astro 项目里**静态 `.astro` 组件和带 `client:load` 的 `.vue` 岛屿并存**，很多现成方案只照顾了其中一边。
+
+干脆自己在 `plugins/vite-plugin-svg-icons.js` 写了 150 来行零依赖代码，用一个 Vite 虚拟模块把两边一起接管了。
+
+## 一个虚拟模块，同时喂给 Astro 和 Vue
+
+思路其实很直白：把所有图标和装饰 SVG 全部收进 `src/assets/svg/`，Vite 插件在构建和开发期递归扫一遍这个目录，暴露出一个虚拟模块 `virtual:svg-icons`。
+
+和其他图标插件稍微不同的是，我在解析单个 `.svg` 文件时，**同时产出了 `body`（原始内部字符串）和 `nodes`（轻量节点树）两份数据**：
+
+```js
+return {
+  attrs, // 过滤掉 xmlns/width/height/class/id 后的根属性，兜底 viewBox="0 0 24 24"
+  body,  // 压缩标签间隙后的内部 HTML 字符串
+  nodes: parseSvgNodes(body), // 预解析好的轻量 AST 节点树
+}
+```
+
+两边宿主组件各取所需：
+
+- **Astro 静态组件（`src/components/icons/Icon.astro`）**：只在构建期输出纯静态 HTML，直接把 `icon.body` 交给 `set:html`，零客户端 JS 开销。
+- **Vue 岛屿组件（`src/components/icons/SvgIcon.vue`）**：拿到 `icon.nodes`，用 `h()` 递归生成标准 VNode 树。
+
+## 为什么 Vue 这边不直接用 `v-html`？
+
+最开始偷懒，确实在 `SvgIcon.vue` 里写过 `<svg v-html="icon.body" />`。本地看着画面没毛病，但一开控制台就时不时撞见 Vue 的 `Hydration node mismatch` 警告。
+
+踩完坑才反应过来：SVG 元素属于独立的 XML 命名空间，Astro 做完服务端渲染后，客户端 Vue 在水合阶段比对 `v-html` 注入的内部子节点很容易对不上号。
+
+把内部标签提前在 Vite 插件的 `parseSvgNodes` 里拆成 `{ tag, attrs, children }` 节点树之后，Vue 这边压根不需要 `v-html`：
+
+```ts
+function renderSvgNode(node: SvgNode): VNode {
+  return h(
+    node.tag,
+    node.attrs,
+    node.children?.map(renderSvgNode),
+  )
+}
+```
+
+服务端和客户端走同一套 `h()` 渲染函数，节点层级严丝合缝，水合警告彻底消失。`parseSvgNodes` 本身也就是个 30 行的栈扫描器，足够覆盖 `<path>`、`<line>`、`<polyline>`、`<defs>`、`<g>`、`<use>` 这些常见 SVG 元素。
+
+## 开发期热更新的一个小坑：Vite 6 的 `environments`
+
+写完基础的 `resolveId` 和 `load` 后，开发时往 `src/assets/svg/` 里丢了一个新图标，发现页面刷新后还是找不到——虚拟模块被缓存住了。
+
+在 `configureServer` 里给图标目录绑上 `add / change / unlink` 监听，顺手失效虚拟模块并触发重载。这里踩到一个新版 Astro + Vite 6 的细节：只调 `server.moduleGraph.invalidateModule` 有时候只会刷掉客户端图谱，Astro SSR 那边拿的还是旧缓存。最后干脆把 `server.moduleGraph` 和 `server.environments` 下所有环境的图谱一起清掉：
+
+```js
+const graphs = new Set()
+if (server.moduleGraph)
+  graphs.add(server.moduleGraph)
+if (server.environments) {
+  for (const env of Object.values(server.environments)) {
+    if (env?.moduleGraph)
+      graphs.add(env.moduleGraph)
+  }
+}
+
+for (const graph of graphs) {
+  const mod = graph.getModuleById(RESOLVED_VIRTUAL_MODULE_ID)
+  if (mod)
+    graph.invalidateModule(mod)
+}
+server.ws.send({ type: 'full-reload' })
+```
+
+改完之后，往目录里丢一个 `k-arrow-up.svg`，不用重启 dev server，组件里立刻就能写 `<SvgIcon name="k-arrow-up" />`。
+
+## 顺手把全站内联 `<svg>` 清零
+
+插件跑顺之后，干脆把全站剩下的内联 `<svg>` 挨个清了一遍，期间做了两个小扩展：
+
+1. **支持 `size="auto"`**：像 Banner 底部那种 `width: 100%; height: 100%` 的四层视差水波 `banner-waves.svg`，不能写死 `width="24" height="24"`。给 `Icon.astro` 和 `SvgIcon.vue` 加上 `size="auto"`，传这个值时直接省略宽高属性，尺寸完全交给外层 CSS。
+2. **动效箭头样式上提**：全站按钮统一换成了悬停时箭杆拉长的 `k-arrow-left` / `k-arrow-right` / `k-arrow-up`，图标内部元素挂了 `.k-arrow__line` 和 `.k-arrow__head` 类名。如果把过渡样式留在各个 Vue 组件的 `scoped` 样式里，跨子组件容易被作用域属性拦住，最后直接收进 `src/styles/global.scss` 统一接管。
+
+收完尾拿 `grep` 扫了一遍整个 `src/`，除了插件宿主 `src/components/icons/Icon.astro` 里的那一个 `<svg>` 之外，全站业务组件已经彻底清零。后面再加图标或者改整套箭头风格，改一下 `src/assets/svg/` 就够了。
