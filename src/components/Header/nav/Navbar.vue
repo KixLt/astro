@@ -122,8 +122,11 @@ function onSearchEnter() {
 
 function toggleMobileSearch() {
   mobileSearchOpen.value = !mobileSearchOpen.value
-  if (mobileSearchOpen.value)
+  if (mobileSearchOpen.value) {
+    menuOpen.value = false
+    settingsOpen.value = false
     nextTick(() => mobileInputEl.value?.focus())
+  }
 }
 
 watch(searchValue, (v) => {
@@ -146,10 +149,26 @@ const effectiveDark = computed(() => {
   return systemDark.value
 })
 
-function applyTheme(value: Theme) {
+function syncColorSchemeMeta(value: Theme) {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+  if (!meta)
+    return
+  meta.content = value === 'auto' ? 'light dark' : value
+}
+
+function applyTheme(value: Theme, persist = true) {
   themeMode.value = value
   document.documentElement.dataset.theme = value
-  localStorage.setItem('theme', value)
+  syncColorSchemeMeta(value)
+  if (!persist)
+    return
+  try {
+    if (value === 'auto')
+      localStorage.removeItem('theme')
+    else
+      localStorage.setItem('theme', value)
+  }
+  catch {}
 }
 
 function toggleTheme() {
@@ -164,7 +183,7 @@ function onSystemThemeChange(e: MediaQueryListEvent) {
 const hue = ref(260)
 const DEFAULT_HUE = 260
 
-function applyHue(value: number) {
+function applyHue(value: number, persist = true) {
   hue.value = value
   const root = document.documentElement
   root.style.setProperty('--hue', String(value))
@@ -176,7 +195,24 @@ function applyHue(value: number) {
     '--tips-default',
     `light-dark(hsl(${value} 80% 55%), hsl(${value} 80% 70%))`,
   )
-  localStorage.setItem('hue', String(value))
+  if (!persist)
+    return
+  try {
+    localStorage.setItem('hue', String(value))
+  }
+  catch {}
+}
+
+function onStorageChange(e: StorageEvent) {
+  if (e.key === 'theme') {
+    const next = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'auto'
+    applyTheme(next, false)
+  }
+  else if (e.key === 'hue' && e.newValue !== null && e.newValue !== '') {
+    const nextHue = Number(e.newValue)
+    if (Number.isFinite(nextHue) && nextHue >= 0 && nextHue <= 360)
+      applyHue(nextHue, false)
+  }
 }
 
 function onHueInput(e: Event) {
@@ -207,15 +243,22 @@ function toggleMenuKey(key: string) {
 function toggleSettings() {
   settingsOpen.value = !settingsOpen.value
   if (settingsOpen.value) {
+    menuOpen.value = false
+    mobileSearchOpen.value = false
     nextTick(() => {
       const btn = themeBtnEl.value
       const panel = settingsPanelEl.value
       if (!btn || !panel)
         return
+      if (window.innerWidth <= 640) {
+        panel.style.top = ''
+        panel.style.right = ''
+        return
+      }
       const rect = btn.getBoundingClientRect()
-      // 锚定到主题切换按钮,方向从右向左展开
-      panel.style.top = `${rect.bottom + 16}px`
-      panel.style.right = `${window.innerWidth - rect.right}px`
+      // 桌面端锚定到主题切换按钮，避免小屏时左侧溢出视口
+      panel.style.top = `${rect.bottom + 12}px`
+      panel.style.right = `${Math.max(16, window.innerWidth - rect.right)}px`
     })
   }
 }
@@ -250,22 +293,27 @@ onMounted(() => {
   hideSentinelEl = document.createElement('div')
   header?.before(bgSentinelEl)
   contentBody?.before(hideSentinelEl)
+  const hasBanner = Boolean(document.querySelector('.banner'))
   if (bgSentinelEl && 'IntersectionObserver' in window) {
     bgObserver = new IntersectionObserver(([entry]) => {
-      scrolled.value = !entry.isIntersecting && entry.boundingClientRect.top < 0
+      scrolled.value = !hasBanner || (!entry.isIntersecting && entry.boundingClientRect.top < 0)
     }, {
       rootMargin: '50px 0px 0px 0px',
     })
     bgObserver.observe(bgSentinelEl)
   }
 
-  if (hideSentinelEl && 'IntersectionObserver' in window) {
+  if (hasBanner && hideSentinelEl && 'IntersectionObserver' in window) {
     hideObserver = new IntersectionObserver(([entry]) => {
-      hidden.value = !entry.isIntersecting && entry.boundingClientRect.top < 70
+      hidden.value = !entry.isIntersecting && entry.boundingClientRect.top < 72
     }, {
-      rootMargin: '-70px 0px 0px 0px',
+      rootMargin: '-72px 0px 0px 0px',
     })
     hideObserver.observe(hideSentinelEl)
+  }
+  else {
+    hidden.value = false
+    scrolled.value = true
   }
 
   // 搜索框 URL 参数初始化
@@ -279,14 +327,17 @@ onMounted(() => {
   // 主题初始化
   mql.value = window.matchMedia('(prefers-color-scheme: dark)')
   systemDark.value = mql.value.matches
-  const savedTheme = localStorage.getItem('theme')
-  if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'auto') {
-    themeMode.value = savedTheme
-    document.documentElement.dataset.theme = savedTheme
+  let savedTheme: string | null = null
+  let rawHue: string | null = null
+  try {
+    savedTheme = localStorage.getItem('theme')
+    rawHue = localStorage.getItem('hue')
   }
-  else {
-    document.documentElement.dataset.theme = 'auto'
-  }
+  catch {}
+  if (savedTheme === 'light' || savedTheme === 'dark')
+    applyTheme(savedTheme, false)
+  else
+    applyTheme('auto', false)
   mql.value.addEventListener?.('change', onSystemThemeChange)
 
   // Banner 偏好初始化（跨页面持久化背景模式与歌词语言）
@@ -294,13 +345,13 @@ onMounted(() => {
   mounted.value = true
 
   // 主题色初始化
-  const rawHue = localStorage.getItem('hue')
   if (rawHue !== null && rawHue !== '') {
     const savedHue = Number(rawHue)
     if (Number.isFinite(savedHue) && savedHue >= 0 && savedHue <= 360)
-      applyHue(savedHue)
+      applyHue(savedHue, false)
   }
 
+  window.addEventListener('storage', onStorageChange)
   document.addEventListener('mousedown', onDocClick)
   document.addEventListener('keydown', onKeydown)
 })
@@ -315,6 +366,7 @@ onBeforeUnmount(() => {
   if (blurTimer)
     clearTimeout(blurTimer)
   mql.value?.removeEventListener?.('change', onSystemThemeChange)
+  window.removeEventListener('storage', onStorageChange)
   document.removeEventListener('mousedown', onDocClick)
   document.removeEventListener('keydown', onKeydown)
 })
@@ -332,7 +384,6 @@ onBeforeUnmount(() => {
         class="mz-btn-plain mz-scale-animation navbar__brand"
         :href="`${base}/page`"
       >
-        <img src="" alt="" srcset="" />
         <span class="navbar__brand-text">{{ title }}</span>
       </a>
 
@@ -341,6 +392,7 @@ onBeforeUnmount(() => {
           <a
             class="mz-btn-plain mz-scale-animation navbar__link"
             :class="{ 'is-active': isActive(link.href) }"
+            :aria-current="isActive(link.href) ? 'page' : undefined"
             :href="resolveHref(link)"
             :target="link.external ? '_blank' : undefined"
             :rel="link.external ? 'noopener noreferrer' : undefined"
@@ -514,6 +566,7 @@ onBeforeUnmount(() => {
             v-else
             class="nav-menu-panel__link"
             :class="{ 'is-active': isActive(link.href) }"
+            :aria-current="isActive(link.href) ? 'page' : undefined"
             :href="resolveHref(link)"
             :target="link.external ? '_blank' : undefined"
             :rel="link.external ? 'noopener noreferrer' : undefined"
@@ -642,15 +695,17 @@ onBeforeUnmount(() => {
   pointer-events: none;
   transition:
     transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.3s ease;
+    opacity 0.3s ease,
+    visibility 0.4s ease;
 
   &.onload-animation {
-    animation: nav-fade-in 0.4s ease-out both;
+    animation: nav-fade-in 0.4s ease-out;
   }
 
   &.is-hidden {
-    transform: translateY(-110%);
+    transform: translateY(-125%);
     opacity: 0;
+    visibility: hidden;
   }
 }
 
@@ -661,17 +716,22 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 1rem;
   height: var(--navbar-h);
-  width: calc(100vw);
+  width: 100%;
   margin: 0 auto;
   padding: 0 1rem;
-  border-radius: 0 0 1rem  1rem ;
+  border-radius: 0 0 1rem 1rem;
   background-color: transparent;
+  view-transition-name: site-navbar;
   will-change: background, backdrop-filter, box-shadow;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    backdrop-filter 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .navbar__bar.is-scrolled {
-  width: calc(var(--layout-page-width) - 4rem);
+  width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 4rem));
   background-color: color-mix(in srgb, var(--background-card) 82%, transparent);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px);
@@ -951,8 +1011,14 @@ onBeforeUnmount(() => {
 .search__panel {
   right: 1rem;
   left: auto;
-  width: min(24rem, calc(100vw - 2rem));
+  width: min(24rem, calc(100% - 2rem));
   padding: 0.75rem;
+
+  @media (max-width: 640px) {
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+  }
 }
 
 .search__panel-input {
@@ -1034,8 +1100,18 @@ onBeforeUnmount(() => {
   right: 1rem;
   left: auto;
   width: 20rem;
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100% - 2rem);
+  max-height: calc(100dvh - var(--navbar-h) - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem;
+
+  @media (max-width: 640px) {
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
 }
 
 .settings-panel__header {
@@ -1078,25 +1154,28 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 0;
-  border-radius: 0.375rem;
-  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
-  background: transparent;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: 1px solid var(--btn-border);
+  border-radius: 999px;
+  color: var(--text-default);
+  background: var(--btn-bg);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background-color 0.15s,
-    transform 0.15s;
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+    border-color: var(--btn-border-hover);
+    background: var(--background-card);
+    transform: translateY(-1px);
   }
 
   &:active {
-    transform: scale(0.9);
+    transform: translateY(0) scale(0.96);
   }
 }
 
@@ -1156,34 +1235,42 @@ onBeforeUnmount(() => {
 .settings-panel__segmented {
   margin-left: auto;
   display: inline-flex;
-  padding: 0.1875rem;
-  border-radius: 0.5rem;
-  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: var(--background-surface);
 }
 
 .settings-panel__seg-btn {
-  padding: 0.25rem 0.625rem;
-  border: 0;
-  border-radius: 0.375rem;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.3;
-  color: light-dark(rgba(0, 0, 0, 0.65), rgba(255, 255, 255, 0.65));
+  color: color-mix(in srgb, var(--text-default) 68%, transparent);
   background: transparent;
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover:not(.is-active) {
-    color: light-dark(rgba(0, 0, 0, 0.88), rgba(255, 255, 255, 0.9));
+    color: var(--primary);
+    border-color: var(--btn-border-hover);
+    background: var(--background-card);
+  }
+
+  &:active {
+    transform: scale(0.98);
   }
 
   &.is-active {
-    color: #fff;
-    background: var(--primary);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    color: var(--primary);
+    border-color: var(--btn-active-border);
+    background: var(--btn-active-bg);
   }
 }
 
@@ -1196,34 +1283,36 @@ onBeforeUnmount(() => {
 
 .settings-panel__ctrl-btn {
   padding: 0.4375rem 0.5rem;
-  border: 0;
-  border-radius: 0.5rem;
+  border: 1px solid var(--btn-border);
+  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
-  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.8));
-  background: var(--background-surface);
+  color: var(--text-default);
+  background: var(--btn-bg);
   box-shadow: var(--shadow-subtle);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.1s ease;
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover:not(:disabled) {
     color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 12%, var(--background-surface));
-    box-shadow: var(--shadow-card);
+    border-color: var(--btn-border-hover);
+    background: var(--background-card);
+    transform: translateY(-1px);
   }
 
   &:active:not(:disabled) {
-    transform: scale(0.96);
+    transform: translateY(0) scale(0.98);
   }
 
   &.is-active {
     color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 16%, var(--background-surface));
+    border-color: var(--btn-active-border);
+    background: var(--btn-active-bg);
   }
 
   &:disabled {
@@ -1243,10 +1332,17 @@ onBeforeUnmount(() => {
   right: 1rem;
   left: auto;
   min-width: 13rem;
-  max-width: calc(100vw - 2rem);
-  max-height: calc(100vh - 7rem);
+  max-width: calc(100% - 2rem);
+  max-height: calc(100dvh - var(--navbar-h) - 1.5rem);
   padding: 0.5rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+
+  @media (max-width: 640px) {
+    right: 0.75rem;
+    min-width: 12rem;
+    max-width: calc(100% - 1.5rem);
+  }
 }
 
 .nav-menu-panel__item {
@@ -1298,12 +1394,26 @@ onBeforeUnmount(() => {
 }
 
 .nav-menu-panel__submenu {
-  max-height: 0;
+  block-size: 0;
   overflow: hidden;
-  transition: max-height 0.3s ease;
+  transition: block-size 0.3s ease;
 
   &.is-open {
-    max-height: 24rem;
+    block-size: auto;
+  }
+
+  @supports not (interpolate-size: allow-keywords) {
+    block-size: auto;
+    max-block-size: 0;
+    transition: max-block-size 0.3s ease;
+
+    &.is-open {
+      max-block-size: 24rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 
@@ -1355,18 +1465,32 @@ onBeforeUnmount(() => {
   .navbar__bar {
     width: 100%;
     max-width: none;
-    border-radius: 0.5rem;
-    padding: 0 1rem;
+    gap: 0.35rem;
+    border-radius: 0 0 0.85rem 0.85rem;
+    padding: 0 0.75rem;
+  }
+
+  .navbar__bar.is-scrolled {
+    width: calc(100% - 1rem);
+    border-radius: 0 0 0.85rem 0.85rem;
   }
 
   .navbar__brand {
-    padding: 0 1rem;
+    padding: 0 0.65rem;
   }
 }
 
 @media (max-width: 479.98px) {
   .navbar__bar {
-    padding: 0 1rem;
+    padding: 0 0.5rem;
+  }
+
+  .navbar__brand {
+    padding: 0 0.45rem;
+  }
+
+  .navbar__tools {
+    gap: 0.1rem;
   }
 }
 </style>

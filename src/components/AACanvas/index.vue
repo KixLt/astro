@@ -19,10 +19,36 @@ const props = withDefaults(defineProps<{
   base: '',
 })
 
+const rootRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const status = ref<RenderStatus>('loading')
 
 let renderer: BadAppleRenderer | null = null
+let visibilityObserver: IntersectionObserver | null = null
+let pausedByVisibility = false
+let inViewport = true
+
+function syncPlaybackForVisibility() {
+  if (!renderer)
+    return
+  // 页面切到后台始终暂停；静音状态下滚出视口自动暂停省电，开启声音时允许滚读继续收听
+  const shouldPause = document.hidden || (!inViewport && bannerStore.muted)
+  if (shouldPause) {
+    if (bannerStore.playing && !pausedByVisibility) {
+      renderer.pause()
+      pausedByVisibility = true
+    }
+  }
+  else if (pausedByVisibility) {
+    pausedByVisibility = false
+    if (bannerStore.playing)
+      renderer.play()
+  }
+}
+
+function onVisibilityChange() {
+  syncPlaybackForVisibility()
+}
 
 onMounted(() => {
   const el = canvasRef.value
@@ -44,9 +70,21 @@ onMounted(() => {
   // 暴露调试句柄，方便在控制台跳帧检查
   ;(window as Window & { __badApple?: BadAppleRenderer }).__badApple = renderer
   void renderer.init()
+
+  if (rootRef.value && 'IntersectionObserver' in window) {
+    visibilityObserver = new IntersectionObserver(([entry]) => {
+      inViewport = entry.isIntersecting
+      syncPlaybackForVisibility()
+    }, { threshold: 0.01 })
+    visibilityObserver.observe(rootRef.value)
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  visibilityObserver?.disconnect()
+  visibilityObserver = null
   const win = window as Window & { __badApple?: BadAppleRenderer }
   if (win.__badApple === renderer)
     delete win.__badApple
@@ -58,7 +96,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="aa-canvas" :class="`aa-canvas--${status}`">
+  <div ref="rootRef" class="aa-canvas" :class="`aa-canvas--${status}`">
     <canvas
       id="canvas"
       ref="canvasRef"

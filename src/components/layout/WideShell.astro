@@ -20,15 +20,24 @@ const { class: className } = Astro.props
     display: grid;
     grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
     gap: 1rem;
-    width: calc(100vw - 4rem);
-    max-width: calc(var(--layout-page-width) - 4rem);
+    width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 4rem));
     margin: 0 auto;
     padding: 1rem;
     align-items: start;
 
+    &__side,
+    &__content {
+      min-width: 0;
+    }
+
     &__side {
       position: sticky;
-      top: 5rem;
+      top: var(--sticky-side-top, calc(var(--navbar-h) + 1rem));
+      transition: top 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
 
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -37,12 +46,18 @@ const { class: className } = Astro.props
     }
 
     @media (max-width: 767px) {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
       width: 100%;
       max-width: none;
-      padding: 1rem;
+      padding: 0.75rem;
+
+      &__content {
+        order: 1;
+      }
 
       &__side {
+        order: 2;
         position: static;
       }
     }

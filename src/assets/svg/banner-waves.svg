@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 20 150 32" preserveAspectRatio="none" shape-rendering="auto">
+  <defs>
+    <path id="gentle-wave" d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v48h-352z" />
+  </defs>
+  <g class="banner__waves-parallax">
+    <use href="#gentle-wave" x="48" y="0" class="banner__waves-layer" style="animation-delay: -2s; animation-duration: 7s;" />
+    <use href="#gentle-wave" x="48" y="3" class="banner__waves-layer" style="animation-delay: -3s; animation-duration: 10s;" />
+    <use href="#gentle-wave" x="48" y="5" class="banner__waves-layer" style="animation-delay: -4s; animation-duration: 13s;" />
+    <use href="#gentle-wave" x="48" y="7" class="banner__waves-layer" style="animation-delay: -5s; animation-duration: 20s;" />
+  </g>
+</svg>

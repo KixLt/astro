@@ -102,10 +102,23 @@ onBeforeUnmount(() => {
   }
 
   .toc__title {
-    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
     font-size: 0.9375rem;
-    font-weight: 600;
-    color: var(--tips-default);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-default);
+
+    &::before {
+      content: '';
+      flex-shrink: 0;
+      width: 0.25rem;
+      height: 1rem;
+      border-radius: 999px;
+      background-color: var(--primary);
+    }
   }
 
   .toc__list {
@@ -115,6 +128,12 @@ onBeforeUnmount(() => {
     margin: 0;
     padding: 0;
     list-style: none;
+
+    @media (min-width: 1024px) {
+      max-height: calc(100dvh - 18rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
   }
 
   .toc__item {
@@ -123,7 +142,7 @@ onBeforeUnmount(() => {
 
   .toc__link {
     display: block;
-    padding: 0.15rem 0.5rem;
+    padding: 0.25rem 0.5rem;
     border-radius: 0.375rem;
     font-size: 0.875rem;
     overflow: hidden;
@@ -132,6 +151,11 @@ onBeforeUnmount(() => {
     transition:
       color 0.2s,
       background-color 0.2s;
+
+    @media (max-width: 767px) {
+      padding: 0.4rem 0.5rem;
+      white-space: normal;
+    }
 
     &:hover {
       color: var(--tips-default);

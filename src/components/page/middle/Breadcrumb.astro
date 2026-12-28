@@ -31,7 +31,7 @@ const { base, items } = Astro.props
   }
 </nav>
 
-<style lang="scss" scoped>
+<style lang="scss">
 .breadcrumb {
   display: flex;
   align-items: center;
@@ -55,22 +55,29 @@ const { base, items } = Astro.props
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.15rem;
+  height: 2.15rem;
   padding: 0;
+  border: 1px solid var(--btn-border);
   border-radius: 9999px;
   color: var(--primary);
-  background-color: color-mix(in srgb, var(--primary) 10%, var(--background-surface));
+  background-color: var(--btn-bg);
   box-shadow: var(--shadow-subtle);
   transition:
-    color 0.2s,
-    background-color 0.2s,
-    box-shadow 0.2s;
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
-    color: #fff;
-    background-color: var(--primary);
-    box-shadow: var(--shadow-card);
+    color: var(--primary);
+    border-color: var(--btn-border-hover);
+    background-color: var(--background-card);
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.98);
   }
 }
 
@@ -83,40 +90,78 @@ const { base, items } = Astro.props
 
 .breadcrumb__sep {
   color: var(--tips-default);
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .breadcrumb__item {
   display: inline-flex;
   align-items: center;
-  padding: 0.35rem 1rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--btn-border);
   border-radius: 9999px;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 500;
   white-space: nowrap;
   color: var(--text-default);
-  background-color: var(--background-surface);
+  background-color: var(--btn-bg);
   box-shadow: var(--shadow-subtle);
   transition:
-    color 0.2s,
-    background-color 0.2s,
-    box-shadow 0.2s;
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    background-color: color-mix(in srgb, var(--primary) 14%, var(--background-surface));
-    box-shadow: var(--shadow-card);
+    border-color: var(--btn-border-hover);
+    background-color: var(--background-card);
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.985);
   }
 
   &--current {
-    color: #fff;
-    background-color: var(--primary);
+    color: var(--primary);
+    border-color: var(--btn-active-border);
+    background-color: var(--btn-active-bg);
     font-weight: 600;
 
     &:hover {
-      color: #fff;
-      background-color: var(--primary);
-      opacity: 0.92;
+      color: var(--primary);
+      border-color: var(--btn-active-border);
+      background-color: var(--btn-active-bg);
+      transform: none;
+    }
+
+    &:active {
+      transform: none;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .breadcrumb {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.65rem;
+  }
+
+  .breadcrumb__home {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .breadcrumb__item {
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8125rem;
+
+    &--current {
+      display: block;
+      max-width: min(50vw, 13rem);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }

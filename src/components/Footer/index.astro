@@ -1,25 +1,282 @@
 ---
+import cfg from 'blog.config'
+import Icon from '@/components/icons/Icon.astro'
+import { getSortedPosts, getTaxonomyCounts } from '@/utils/post'
+
 export interface Props {
-  /** 页脚 HTML 内容行(原样插入,支持 HTML) */
-  content: string[]
+  /** 终端主机标识覆盖 */
+  host?: string
+  /** 个性签名 / 座右铭覆盖 */
+  motto?: string
 }
 
-const { content } = Astro.props
+const {
+  host = cfg.PageDefaultSettings.footer?.host ?? `${cfg.UserInfo.name.toLowerCase()}@seventh_column`,
+  motto = cfg.PageDefaultSettings.footer?.motto ?? 'Fight Forever Guardian',
+} = Astro.props
+
+const { base, description } = cfg.WebsiteSettings
+const author = cfg.UserInfo.name
+const socialLinks = cfg.UserInfo.link
+
+const posts = await getSortedPosts()
+const { tags } = getTaxonomyCounts(posts)
+const totalWords = posts.reduce((sum, post) => sum + post.words, 0)
+const formattedWords = totalWords >= 1000
+  ? `${(totalWords / 1000).toFixed(1)}k`
+  : `${totalWords}`
 ---
 
-<footer set:html={content.map((val: any) => val)} />
+<footer class="site-footer" aria-label="站点页脚">
+  <div class="site-footer__bar">
+    <div class="site-footer__status">
+      <span class="site-footer__pulse" aria-hidden="true"></span>
+      <code class="site-footer__host">{host}</code>
+      {motto && <span class="site-footer__comment">// {motto}</span>}
+    </div>
+
+    <div class="site-footer__metrics" aria-label="站点统计">
+      <span class="site-footer__tag">posts:{posts.length}</span>
+      <span class="site-footer__tag">words:{formattedWords}</span>
+      <span class="site-footer__tag">tags:{tags.length}</span>
+    </div>
+
+    <nav class="site-footer__cmds" aria-label="页脚快捷导航">
+      <a href={`${base}/blog`}>~/blog</a>
+      <a href={`${base}/archive`}>~/archive</a>
+      <a href={`${base}/about`}>~/about</a>
+      {socialLinks.map(social => (
+        social.link && (
+          <a
+            href={social.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={social.sitename}
+          >
+            {social.icon === 'github' ? 'gh' : (social.sitename ?? 'link')}
+          </a>
+        )
+      ))}
+      <button
+        class="site-footer__up"
+        type="button"
+        title="回到顶部"
+        data-footer-top
+      >
+        <Icon name="k-arrow-up" size={13} class="k-arrow k-arrow--up" />
+        <span>^top</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="site-footer__sub">
+    <span>{author}{description ? ` · ${description}` : ''}</span>
+    <span>Built with Astro</span>
+  </div>
+</footer>
+
+<script>
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-footer-top]') : null
+    if (!target)
+      return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+  })
+</script>
 
 <style lang="scss">
-  footer {
-    z-index: 999;
-    position: relative;
-    display: flex;
-    flex-flow: column nowrap;
-    justify-content: center;
-    align-items: center;
-    min-height: 6rem;
+  .site-footer {
+    /* 移动端保持文档流自然落底，不侵占小屏阅读高度 */
+    position: static;
+    z-index: 30;
+    inline-size: 100%;
+    padding: 0.75rem 0.75rem max(1.1rem, env(safe-area-inset-bottom));
+    font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
     color: var(--text-default);
+    background-color: var(--background-default);
+
+    /* PC 宽屏：长页滚动时始终吸底可见（位于正文之上），滚至文末自然接续正文不遮挡末段 */
+    @media (min-width: 1024px) and (min-height: 540px) {
+      position: sticky;
+      inset-block-end: 0;
+      padding: 0.55rem 1.25rem 0.75rem;
+
+      /* 顶缘极轻同色羽化渐变，让滚过的正文柔和淡入而非被硬边截断 */
+      &::before {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 100%;
+        block-size: 1.5rem;
+        pointer-events: none;
+        background: linear-gradient(to top, var(--background-default), transparent);
+      }
+    }
+  }
+
+  .site-footer__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem 1.1rem;
+    width: 100%;
+    max-width: var(--layout-page-width);
+    margin: 0 auto;
+    padding: 0.78rem 1.15rem;
+    border-radius: 0.9rem;
     background-color: var(--background-card);
     box-shadow: var(--shadow-card);
+    font-size: 0.78rem;
+
+    @media (max-width: 640px) {
+      gap: 0.55rem 0.85rem;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.75rem;
+    }
+  }
+
+  .site-footer__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.48rem;
+  }
+
+  .site-footer__pulse {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background-color: #22c55e;
+    box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 22%, transparent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: site-footer-pulse 2.8s ease-in-out infinite;
+    }
+  }
+
+  @keyframes site-footer-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 22%, transparent);
+    }
+
+    50% {
+      box-shadow: 0 0 0 5px color-mix(in srgb, #22c55e 10%, transparent);
+    }
+  }
+
+  .site-footer__host {
+    font-family: inherit;
+    font-weight: 700;
+    color: var(--text-default);
+  }
+
+  .site-footer__comment {
+    color: color-mix(in srgb, var(--text-default) 56%, transparent);
+  }
+
+  .site-footer__metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .site-footer__tag {
+    padding: 0.18rem 0.55rem;
+    border-radius: 0.42rem;
+    font-size: 0.72rem;
+    color: color-mix(in srgb, var(--text-default) 78%, transparent);
+    background-color: var(--background-surface);
+  }
+
+  .site-footer__cmds {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.75rem;
+
+    a {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-height: 2rem;
+      padding: 0;
+      font-weight: 600;
+      color: color-mix(in srgb, var(--text-default) 74%, transparent);
+      transition: color 0.22s ease;
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0.35rem;
+        height: 1px;
+        background-color: var(--primary);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      &:hover {
+        color: var(--primary);
+
+        &::after {
+          transform: scaleX(1);
+        }
+      }
+    }
+  }
+
+  .site-footer__up {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
+    min-height: 1.95rem;
+    padding: 0.22rem 0.72rem;
+    border: 1px solid var(--btn-border);
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-default);
+    background-color: var(--btn-bg);
+    box-shadow: var(--shadow-subtle);
+    cursor: pointer;
+    transition:
+      color 0.22s ease,
+      border-color 0.22s ease,
+      background-color 0.22s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+
+    &:hover {
+      color: var(--primary);
+      border-color: var(--btn-border-hover);
+      background-color: var(--background-card);
+      transform: translateY(-1px);
+    }
+
+    &:active {
+      transform: translateY(0) scale(0.98);
+    }
+  }
+
+  .site-footer__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    width: 100%;
+    max-width: var(--layout-page-width);
+    margin: 0.4rem auto 0;
+    padding: 0 0.4rem;
+    font-size: 0.72rem;
+    color: color-mix(in srgb, var(--text-default) 48%, transparent);
   }
 </style>

@@ -11,15 +11,15 @@ export interface Props extends HTMLAttributes<'svg'> {
 
 const { name, size = 24, ...rest } = Astro.props
 const icon = icons[name]
+const sizeAttrs = size === 'auto' ? {} : { width: size, height: size }
 ---
 
 {
   icon && (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
       aria-hidden="true"
+      {...sizeAttrs}
       {...icon.attrs}
       {...rest}
       set:html={icon.body}

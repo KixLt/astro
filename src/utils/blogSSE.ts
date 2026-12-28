@@ -414,7 +414,7 @@ export function startBlogSSEStream(container: HTMLElement): BlogSseHandle {
     if (finished || destroyed)
       return
 
-    container.innerHTML = ''
+    container.replaceChildren()
     container.dataset.sseState = 'streaming'
     const assembler = new HtmlStreamAssembler(container)
 
@@ -548,7 +548,7 @@ export function startBlogSSEStream(container: HTMLElement): BlogSseHandle {
         return
       receivedAny = true
       mode = 'eventsource'
-      container.innerHTML = ''
+      container.replaceChildren()
       container.dataset.sseState = 'streaming'
       assembler = new HtmlStreamAssembler(container)
     }

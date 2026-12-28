@@ -4,7 +4,7 @@ import cfg from 'blog.config'
 import { computed, onMounted, watch } from 'vue'
 import ArticleCard from '@/components/page/middle/ArticleCard.vue'
 import Pagination from '@/components/page/middle/Pagination.vue'
-import { store } from '@/store/blogStore'
+import { hydrateBlogStoreFromUrl, store } from '@/store/blogStore'
 
 const props = withDefaults(defineProps<{
   posts: PostMeta[]
@@ -31,16 +31,7 @@ const filtered = computed(() => {
 
 // 从 URL 参数初始化(?q=/?tag=/?category=):详情页分类/标签点击、搜索跳转过来时生效
 onMounted(() => {
-  const params = new URLSearchParams(window.location.search)
-  const q = params.get('q')
-  const tag = params.get('tag')
-  const category = params.get('category')
-  if (q)
-    store.search = q
-  if (tag)
-    store.tag = tag
-  if (category)
-    store.category = category
+  hydrateBlogStoreFromUrl()
 })
 
 // 过滤条件变化 → 重置到第一页

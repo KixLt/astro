@@ -23,7 +23,18 @@ const { title, author, pubDate, postUrl, name, url, text } = Astro.props
 const visible = Boolean(title || author || name || text)
 const licenseName = name || 'CC BY-NC-SA 4.0'
 const licenseUrl = url || 'https://creativecommons.org/licenses/by-nc-sa/4.0/'
-const displayUrl = postUrl || Astro.url.href
+const rawUrl = postUrl || Astro.url.href
+
+function safeDecodeUrl(target: string) {
+  try {
+    return decodeURI(target)
+  }
+  catch {
+    return target
+  }
+}
+
+const displayUrl = safeDecodeUrl(rawUrl)
 
 function formatDate(date?: Date) {
   if (!date)
@@ -39,10 +50,12 @@ function formatDate(date?: Date) {
 {
   visible && (
     <div class="copyright">
-      {title && <div class="copyright__title">{title}</div>}
-      {displayUrl && (
-        <a class="copyright__url" href={displayUrl}>{displayUrl}</a>
-      )}
+      <div class="copyright__head">
+        {title && <div class="copyright__title">{title}</div>}
+        {displayUrl && (
+          <a class="copyright__url" href={rawUrl}>{displayUrl}</a>
+        )}
+      </div>
 
       <div class="copyright__meta">
         {author && (
@@ -75,77 +88,110 @@ function formatDate(date?: Date) {
   )
 }
 
-<style lang="scss" scoped>
+<style lang="scss">
 .copyright {
   position: relative;
   overflow: hidden;
-  margin: 1rem 0;
-  padding: 1.25rem 1.5rem;
-  border-radius: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+  padding: 0.9rem 1.15rem;
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius-large);
   color: var(--text-default);
   background-color: var(--background-surface);
   box-shadow: var(--shadow-subtle);
+
+  @media (max-width: 640px) {
+    padding: 0.85rem 1rem;
+  }
+}
+
+.copyright__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }
 
 .copyright__title {
+  font-size: 0.9375rem;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .copyright__url {
-  display: block;
-  margin-top: 0.35rem;
+  display: inline-block;
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
   color: var(--primary);
-  font-size: 0.875rem;
   word-break: break-all;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 
 .copyright__meta {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1.15rem;
+  padding-top: 0.1rem;
+}
 
-  @media (min-width: 640px) {
-    flex-direction: row;
-    gap: 2rem;
-  }
+.copyright__field {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
 }
 
 .copyright__label {
-  display: block;
-  font-size: 0.75rem;
-  color: light-dark(rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.35));
+  font-size: 0.74rem;
+  color: color-mix(in srgb, var(--text-default) 48%, transparent);
 }
 
 .copyright__value {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 600;
   color: var(--text-default);
 
   &--link {
     color: var(--primary);
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 }
 
 .copyright__text {
-  margin-top: 0.75rem;
-  font-size: 0.875rem;
-  line-height: 1.6;
-  opacity: 0.7;
+  margin: 0.1rem 0 0;
+  padding-top: 0.45rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-default) 8%, transparent);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--text-default) 64%, transparent);
 }
 
 .copyright__watermark {
   position: absolute;
   top: 50%;
-  right: 1.5rem;
+  right: 1.1rem;
   transform: translateY(-50%);
-  font-size: 8rem;
+  font-size: 5.5rem;
   font-weight: 700;
   line-height: 1;
-  color: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+  color: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.045));
   pointer-events: none;
   user-select: none;
+
+  @media (max-width: 640px) {
+    right: 0.65rem;
+    font-size: 4rem;
+  }
 }
 </style>

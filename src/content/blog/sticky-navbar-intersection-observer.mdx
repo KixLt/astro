@@ -1,0 +1,196 @@
+---
+title: 无需监听scroll，实现吸顶导航栏切换
+description: 从 JS 监听 scroll 切到 IntersectionObserver 实现吸顶导航栏状态切换的折腾过程，顺带聊下纯 CSS scroll-timeline 方案
+pubDate: 2026-03-10
+tags: [前端,博客]
+category: 博客迁移
+---
+
+## 最开始：老老实实监听 `scroll`
+
+给博客写顶部导航栏的时候，我想要的效果其实很常见：页面在最顶部、铺着 Banner 大图的时候，导航栏保持透明通栏，尽量不抢视觉；往下滑一点，它收窄成一个带毛玻璃背景的悬浮卡片；再往下滚过整个 Banner 进入正文阅读区时，干脆向上收起，把屏幕空间还给文章。
+
+拿到这个想法，第一反应基本都是条件反射式地去绑一个 `scroll` 事件，顺手加个 `requestAnimationFrame` 或者节流防一下抖：
+
+```ts
+let ticking = false
+
+function onScroll() {
+  if (ticking)
+    return
+  ticking = true
+
+  requestAnimationFrame(() => {
+    const y = window.scrollY
+    scrolled.value = y > 50
+
+    const mainTop = document.querySelector('.page-shell__main')?.getBoundingClientRect().top ?? Infinity
+    hidden.value = mainTop < 70
+
+    ticking = false
+  })
+}
+
+window.addEventListener('scroll', onScroll, { passive: true })
+```
+
+写完跑起来，效果倒是没毛病。但我盯着这十几行代码看了半天，越看越觉得别扭。
+
+## 我其实根本不关心滚到哪儿了
+
+仔细想一下，我从头读到尾，滚轮滚一下 `scroll` 事件就会连着触发几十次，去读 `window.scrollY`、算 `getBoundingClientRect()`、再重复赋一堆明明没变过的布尔值。
+
+可回过头来看需求本身：**导航栏吸顶和隐藏，根本不需要我关注页面具体滚动到了第几像素**。
+
+用户现在在 `scrollY = 120` 还是 `scrollY = 1860`，对我来说毫无区别。我真正在意的，其实就只有两个很纯粹的瞬间：
+
+1. 页面顶部什么时候离开视口（决定透明态 ↔ 悬浮毛玻璃态）
+2. Banner 和正文交界处什么时候越过导航栏（决定显示 ↔ 向上收起）
+
+为了这两个只在临界点翻转一次的状态，专门在主线程里全程盯着每一次滚动，总觉得既笨重又不够优雅。
+
+## `IntersectionObserver`
+
+顺着“监听元素是否离开视口”这个关键词去翻 MDN，很快看到了一个很对胃口的 API —— **`IntersectionObserver`**。
+
+看完文档的机制介绍，基本就确认它正是我要找的东西：
+
+- 相交检测是由浏览器在底层异步算好的，不用我自己绑 `scroll`、也不用反复读布局属性触发布局计算；
+- 回调函数**只在目标元素和视口（`root`）的相交状态发生跨越时才会触发**，用户在正文里滚得再欢，只要没跨过临界线，JS 这边纹丝不动；
+- 还自带 `rootMargin` 参数，可以直接像写 CSS `margin` 一样给视口边界加上偏移量，想提前 50px 触发还是延后 70px 触发，改个字符串就搞定。
+
+这几乎就是为吸顶状态切换量身定做的。
+
+## 具体是实现
+
+导航栏本身是 `position: fixed` 固定在视口顶部的，直接去 `observe` 导航栏自己肯定不行，因为它永远都在视口里；如果直接观察整个 Banner，不同页面 Banner 高度又可能变化，甚至像 404 这种页面压根没有 Banner。
+
+最省心的做法是引入**哨兵元素（Sentinel）**——在两个状态切换的分界点，各放一个不占空间的空 `div`，让 `IntersectionObserver` 去盯哨兵：
+
+1. **背景切换哨兵 `bgSentinelEl`**：插在 `<header>` 前面，紧贴页面最顶部。配合 `rootMargin: '50px 0px 0px 0px'`，相当于把视口顶边往上扩了 50px，页面往下滚动超过 50px、哨兵从上方完全离开时，切到悬浮毛玻璃态。
+2. **显隐切换哨兵 `hideSentinelEl`**：插在正文容器 `.page-shell__main` 之前（也就是 Banner 的正下方）。配合 `rootMargin: '-70px 0px 0px 0px'`，把检测线往下压一个导航栏的高度，等正文顶部滚到导航栏下方时，就把导航栏平滑收起。
+
+顺便把 `entry.boundingClientRect.top` 也带上判断一下方向，防止刚进页面时元素本来就在视口下方，被误判成“已经从上方滚出”。另外如果没有 Banner（比如 404 页），直接固定成 `scrolled = true`、`hidden = false` 就行。
+
+核心代码大概长这样（精简自项目里的 `Navbar.vue`）：
+
+```ts
+let bgObserver: IntersectionObserver | null = null
+let hideObserver: IntersectionObserver | null = null
+let bgSentinelEl: HTMLDivElement | null = null
+let hideSentinelEl: HTMLDivElement | null = null
+
+onMounted(() => {
+  const header = document.querySelector('header')
+  const contentBody = document.querySelector('.page-shell__main')
+
+  bgSentinelEl = document.createElement('div')
+  hideSentinelEl = document.createElement('div')
+  header?.before(bgSentinelEl)
+  contentBody?.before(hideSentinelEl)
+
+  const hasBanner = Boolean(document.querySelector('.banner'))
+
+  if (bgSentinelEl && 'IntersectionObserver' in window) {
+    bgObserver = new IntersectionObserver(([entry]) => {
+      scrolled.value = !hasBanner || (!entry.isIntersecting && entry.boundingClientRect.top < 0)
+    }, {
+      rootMargin: '50px 0px 0px 0px',
+    })
+    bgObserver.observe(bgSentinelEl)
+  }
+
+  if (hasBanner && hideSentinelEl && 'IntersectionObserver' in window) {
+    hideObserver = new IntersectionObserver(([entry]) => {
+      hidden.value = !entry.isIntersecting && entry.boundingClientRect.top < 70
+    }, {
+      rootMargin: '-70px 0px 0px 0px',
+    })
+    hideObserver.observe(hideSentinelEl)
+  }
+  else {
+    hidden.value = false
+    scrolled.value = true
+  }
+})
+
+onBeforeUnmount(() => {
+  bgObserver?.disconnect()
+  hideObserver?.disconnect()
+  bgSentinelEl?.remove()
+  hideSentinelEl?.remove()
+})
+```
+
+状态切出来以后，剩下的视觉过渡就全部交给 CSS 去做：
+
+```scss
+.navbar_warpper {
+  position: fixed;
+  inset: 0 0 auto;
+  transition:
+    transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s ease;
+
+  &.is-hidden {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+}
+
+.navbar__bar {
+  width: 100%;
+  background-color: transparent;
+  transition:
+    width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    backdrop-filter 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.is-scrolled {
+    width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 4rem));
+    background-color: color-mix(in srgb, var(--background-card) 82%, transparent);
+    box-shadow: var(--shadow-float);
+    backdrop-filter: blur(20px);
+  }
+}
+```
+
+写完切回浏览器试了下，滚动时主线程几乎零开销，代码逻辑也直观得多。
+
+## 纯 CSS 的 `scroll-timeline` + 动画延迟
+
+既然状态切换只跟滚动位置有关，现在 CSS 发展这么快，能不能**纯 CSS 实现吸顶导航栏切换**？
+查了一下，还真可以——靠的就是 CSS 的 **Scroll-Driven Animations（滚动驱动动画）**。
+它的思路挺有意思：平时我们写 `@keyframes` 都是按时间轴（比如 `0s -> 1s`）播放，而加上 `animation-timeline: scroll()` 之后，动画的播放进度可以直接绑到页面滚动条上。
+如果只想在滚动开头那 50px～100px 完成“透明通栏 → 收窄毛玻璃”的变化，可以配合 `animation-range`（或者以前那种用 `animation-duration` 搭配负 `animation-delay` 卡定关键帧的写法），让动画只在指定滚动区间内走完，过了之后就 `both` 停在终点态：
+
+```css
+@keyframes navbar-shrink {
+  from {
+    width: 100%;
+    background-color: transparent;
+    box-shadow: none;
+    backdrop-filter: blur(0);
+  }
+  to {
+    width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 4rem));
+    background-color: color-mix(in srgb, var(--background-card) 82%, transparent);
+    box-shadow: var(--shadow-float);
+    backdrop-filter: blur(20px);
+  }
+}
+
+.navbar__bar {
+  animation: navbar-shrink linear both;
+  animation-timeline: scroll(root block);
+  /* 也可以用 animation-duration + 负 delay 做区间偏移，这里用 range 更直观 */
+  animation-range: 0px 80px;
+}
+```
+
+在 Chrome 里顺手试了一下，一行 JS 都不需要，甚至还能跟着滚动条进度做到逐像素跟手缩放，确实帅。
+
+翻了翻Can I Use 的兼容性表：**Scroll-Driven Animations 还是太新了**。Chromium 系支持得比较早，但在 Safari 和 Firefox 上的默认覆盖还不够。
+
+所以还是稳妥采用了兼容性更好、全端表现一致的 **`IntersectionObserver`** 方案。

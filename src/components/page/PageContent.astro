@@ -1,93 +1,183 @@
 ---
 import cfg from 'blog.config'
-import Background from '@/components/Background/index.vue'
+import MatrixRainBg from '@/components/page/MatrixRainBg.vue'
+import YoumuHomeAscii from '@/components/page/YoumuHomeAscii.vue'
 
 const { base } = cfg.WebsiteSettings
 ---
 
-<div class="page-content">
-  <Background client:load />
+<section class="launch" aria-label={cfg.UserInfo.name}>
+  <!-- 全屏高密黑客帝国黑白瀑布流背景（遇妖梦轮廓自动沿头、肩、手边缘滑落） -->
+  <MatrixRainBg client:load />
 
-  <section class="page-content__card">
-    <a
-      class="page-content__avatar-link"
-      href={`${base}/blog`}
-      aria-label={cfg.WebsiteSettings.text.enterBlog}
-      title={cfg.WebsiteSettings.text.enterBlog}
-    >
-      <img
-        class="page-content__avatar"
-        src={`${base}${cfg.UserInfo.avatar}`}
-        alt={cfg.UserInfo.name}
-        width="112"
-        height="112"
-      />
-    </a>
-    <h1 class="page-content__name">{cfg.UserInfo.name}</h1>
-    <p class="page-content__intro">{cfg.UserInfo.introduction}</p>
-  </section>
-</div>
+  <!-- 仅在头像文字区下方保留极轻对比柔光，妖梦轮廓周侧保持通透以突出边缘滑落效果 -->
+  <div class="launch__vignette" aria-hidden="true"></div>
+
+  <div class="launch__grid">
+    <!-- 左/主焦点区：PC 端在主画幅内严格上下左右居中，仅留无边框可点击头像与 KixLt -->
+    <main class="launch__identity">
+      <a
+        class="launch__avatar-link"
+        href={`${base}/blog`}
+        title={cfg.WebsiteSettings.text.enterBlog}
+        aria-label={cfg.WebsiteSettings.text.enterBlog}
+      >
+        <img
+          class="launch__avatar"
+          src={`${base}${cfg.UserInfo.avatar}`}
+          alt={cfg.UserInfo.name}
+          width="148"
+          height="148"
+        />
+      </a>
+
+      <h1 class="launch__name">
+        {cfg.UserInfo.name}
+      </h1>
+    </main>
+
+    <!-- 右侧（手机端下方）彩色妖梦背负双剑轻抚半灵字符画 -->
+    <aside class="launch__stage">
+      <YoumuHomeAscii client:load base={base} />
+    </aside>
+  </div>
+</section>
 
 <style lang="scss">
-.page-content {
+.launch {
+  --launch-ink: light-dark(#101318, #f4f6fa);
+  --launch-scrim: light-dark(rgba(246, 247, 249, 0.72), rgba(6, 7, 9, 0.66));
+
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: 5rem 1.5rem 2rem;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  color: var(--launch-ink);
+  overflow: hidden;
   box-sizing: border-box;
 }
 
-.page-content__card {
-  position: relative;
+.launch__vignette {
+  position: fixed;
+  inset: 0;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  width: min(26rem, 100%);
-  padding: 2.5rem 2rem;
-  border-radius: 1.5rem;
-  text-align: center;
-  color: #fff;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
+  pointer-events: none;
+  background: radial-gradient(ellipse 30% 34% at 32% 50%, var(--launch-scrim) 0%, transparent 72%);
 
-.page-content__avatar-link {
-  display: inline-flex;
-  border-radius: 50%;
-  cursor: pointer;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-}
-
-.page-content__avatar {
-  display: block;
-  width: 7rem;
-  height: 7rem;
-  border-radius: 50%;
-  object-fit: cover;
-  animation: page-content-avatar-spin 12s linear infinite;
-}
-
-@keyframes page-content-avatar-spin {
-  to {
-    transform: rotate(360deg);
+  @media (max-width: 1024px) {
+    background: radial-gradient(ellipse 64% 24% at 50% 16%, var(--launch-scrim) 0%, transparent 72%);
   }
 }
 
-.page-content__name {
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.launch__grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(19rem, 0.85fr);
+  align-items: center;
+  width: min(100%, 86rem);
+  height: 100%;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3.5vw, 3rem) clamp(1.5rem, 5vw, 4.5rem);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  box-sizing: border-box;
+
+  @media (max-width: 1024px) and (orientation: portrait),
+    (max-width: 720px) and (min-height: 560px) {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: clamp(0.5rem, 1.5dvh, 1rem);
+    padding:
+      max(1rem, env(safe-area-inset-top))
+      1.25rem
+      max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  // 手机横屏等超矮视口：保持左右分栏，避免头像与妖梦纵向挤压
+  @media (max-width: 1024px) and (max-height: 559px) {
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.9fr);
+    padding:
+      max(0.75rem, env(safe-area-inset-top))
+      max(1.25rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom))
+      max(1.25rem, env(safe-area-inset-left));
+  }
 }
 
-.page-content__intro {
-  font-size: 1rem;
-  opacity: 0.85;
+.launch__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 2.4dvh, 1.5rem);
+  height: 100%;
+  text-align: center;
+
+  @media (max-width: 1024px) {
+    height: auto;
+    gap: clamp(0.45rem, 1.2dvh, 0.75rem);
+    padding-top: clamp(0.25rem, 1dvh, 0.65rem);
+  }
+}
+
+.launch__avatar-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 1.85rem;
+  cursor: pointer;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  @media (max-width: 1024px) {
+    border-radius: 1.4rem;
+  }
+}
+
+.launch__avatar {
+  display: block;
+  width: clamp(7rem, 11vw, 9.25rem);
+  height: clamp(7rem, 11vw, 9.25rem);
+  border-radius: 1.85rem;
+  object-fit: cover;
+
+  @media (max-width: 1024px) {
+    width: clamp(5.25rem, 14dvh, 7.5rem);
+    height: clamp(5.25rem, 14dvh, 7.5rem);
+    border-radius: 1.4rem;
+  }
+}
+
+.launch__name {
+  margin: 0;
+  font-size: clamp(2.6rem, 5vw, 4rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: 0.03em;
+  text-shadow: light-dark(
+    0 2px 18px rgba(246, 247, 249, 0.9),
+    0 4px 28px rgba(0, 0, 0, 0.85)
+  );
+
+  @media (max-width: 1024px) {
+    font-size: clamp(1.75rem, 4.2dvh, 2.5rem);
+  }
+}
+
+.launch__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: min(100%, 42rem);
+  min-height: 0;
+  user-select: none;
+
+  @media (max-width: 1024px) {
+    height: 100%;
+  }
 }
 </style>

@@ -3,7 +3,6 @@ import cfg from 'blog.config'
 import Footer from '@/components/Footer/index.astro'
 import Banner from '@/components/Header/banner/Banner.vue'
 import Navbar from '@/components/Header/nav/Navbar.vue'
-import LeftBottomMenu from '@/components/LeftBottomMenu/index.astro'
 import BaseLayout from './BaseLayout.astro'
 
 export interface Props {
@@ -17,6 +16,8 @@ export interface Props {
   hideBanner?: boolean
   /** Banner 标题覆盖 */
   bannerTitle?: string
+  /** Banner 标题标签层级（文章详情页传 'p' 避免页面出现双 <h1>） */
+  bannerHeadingTag?: 'h1' | 'p'
   /** Banner 背景图列表覆盖 */
   bannerImages?: string[]
 }
@@ -27,6 +28,7 @@ const {
   hideNav = false,
   hideBanner = false,
   bannerTitle,
+  bannerHeadingTag = 'h1',
   bannerImages,
 } = Astro.props
 
@@ -44,47 +46,71 @@ const banner = {
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="page-shell__sentinel" aria-hidden="true"></div>
-  <div class="page-shell__sentinel page-shell__sentinel--hide" aria-hidden="true"></div>
-  {!hideNav && (
-    <slot name="nav">
-      <Navbar
-        client:load
-        title={cfg.WebsiteSettings.title}
-        base={base}
-        currentPath={Astro.url.pathname}
-        links={navLinks}
-      />
-    </slot>
-  )}
-  {!hideBanner && (
-    <slot name="banner">
-      <Banner client:load title={banner.title} images={banner.images} base={base} />
-    </slot>
-  )}
-  <main class="page-shell__main">
-    <slot />
-  </main>
-  <LeftBottomMenu components={['BackToTop']} />
-  <Footer content={cfg.PageDefaultSettings.footer?.content ?? []} />
+  <slot name="head" slot="head" />
+  <div class="page-shell">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    {!hideNav && (
+      <slot name="nav">
+        <Navbar
+          client:load
+          title={cfg.WebsiteSettings.title}
+          base={base}
+          currentPath={Astro.url.pathname}
+          links={navLinks}
+        />
+      </slot>
+    )}
+    <div class="page-shell__curtain">
+      {!hideBanner && (
+        <slot name="banner">
+          <Banner
+            client:load
+            title={banner.title}
+            headingTag={bannerHeadingTag}
+            images={banner.images}
+            base={base}
+          />
+        </slot>
+      )}
+      <main id="main-content" class="page-shell__main" tabindex="-1">
+        <slot />
+      </main>
+    </div>
+    <Footer />
+  </div>
   <style>
-    .page-shell__sentinel {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 1px;
-      height: 1px;
-      pointer-events: none;
+    .page-shell {
+      --sticky-side-top: calc(var(--navbar-h) + 1rem);
+
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 100dvh;
+      inline-size: 100%;
+      isolation: isolate;
+      background-color: var(--background-default);
     }
 
-    .page-shell__sentinel--hide {
-      height: 40px;
+    .page-shell__curtain {
+      position: relative;
+      z-index: 2;
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      inline-size: 100%;
+      background-color: var(--background-default);
     }
 
     .page-shell__main {
-      width: 100vw;
-      min-height: 70vh;
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      inline-size: 100%;
       background-color: var(--background-default);
+    }
+
+    .page-shell__main:focus {
+      outline: none;
     }
   </style>
 </BaseLayout>

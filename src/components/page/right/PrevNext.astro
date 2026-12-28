@@ -21,7 +21,7 @@ const { prev, next, base } = Astro.props
   {
     prev && (
       <a class="prev-next__card" href={`${base}/blog/${prev.slug}`}>
-        <Icon name="chevron-left" size={20} />
+        <Icon name="k-arrow-left" size={16} class="k-arrow k-arrow--left" />
         <span class="prev-next__title">{prev.title}</span>
       </a>
     )
@@ -31,18 +31,18 @@ const { prev, next, base } = Astro.props
     next && (
       <a class="prev-next__card prev-next__card--next" href={`${base}/blog/${next.slug}`}>
         <span class="prev-next__title">{next.title}</span>
-        <Icon name="chevron-right" size={20} />
+        <Icon name="k-arrow-right" size={16} class="k-arrow k-arrow--right" />
       </a>
     )
   }
 </nav>
 
-<style lang="scss" scoped>
+<style lang="scss">
 .prev-next {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin-top: 0.25rem;
 
   @media (min-width: 768px) {
     flex-direction: row;
@@ -54,32 +54,44 @@ const { prev, next, base } = Astro.props
   align-items: center;
   flex: 1;
   gap: 0.75rem;
-  height: 3.75rem;
-  padding: 0 1.25rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.65rem 1.1rem;
   overflow: hidden;
-  border-radius: 1rem;
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius-large);
   color: var(--text-default);
-  background-color: var(--background-surface);
+  background-color: var(--btn-bg);
   box-shadow: var(--shadow-subtle);
   transition:
-    color 0.2s,
-    background-color 0.2s,
-    box-shadow 0.2s,
-    transform 0.15s;
+    color 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+
+  svg {
+    flex-shrink: 0;
+  }
 
   &:hover {
     color: var(--primary);
-    background-color: var(--background-active);
-    box-shadow: var(--shadow-card);
+    border-color: var(--btn-border-hover);
+    background-color: var(--background-card);
+    transform: translateY(-1px);
   }
 
   &:active {
-    transform: scale(0.98);
+    transform: translateY(0) scale(0.985);
   }
 
   &--next {
     justify-content: flex-end;
     text-align: right;
+  }
+
+  @media (max-width: 640px) {
+    min-height: 3.15rem;
+    padding: 0.65rem 1rem;
   }
 }
 

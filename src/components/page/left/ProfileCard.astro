@@ -31,40 +31,42 @@ const { name, introduction, avatar, links, base } = Astro.props
           alt={name}
           width="96"
           height="96"
-          loading="lazy"
+          decoding="async"
         />
       </a>
     )
   }
 
-  <div class="profile-card__name">{name}</div>
+  <div class="profile-card__info">
+    <div class="profile-card__name">{name}</div>
 
-  {
-    introduction && <p class="profile-card__intro">{introduction}</p>
-  }
+    {
+      introduction && <p class="profile-card__intro">{introduction}</p>
+    }
 
-  {
-    links.length > 0 && (
-      <div class="profile-card__links">
-        {
-          links.map(link => (
-            <a
-              class="profile-card__link"
-              href={link.link}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {link.icon && <Icon name={link.icon} size={16} />}
-              <span>{link.sitename}</span>
-            </a>
-          ))
-        }
-      </div>
-    )
-  }
+    {
+      links.length > 0 && (
+        <div class="profile-card__links">
+          {
+            links.map(link => (
+              <a
+                class="profile-card__link"
+                href={link.link}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {link.icon && <Icon name={link.icon} size={16} />}
+                <span>{link.sitename}</span>
+              </a>
+            ))
+          }
+        </div>
+      )
+    }
+  </div>
 </div>
 
-<style lang="scss" scoped>
+<style lang="scss">
   .profile-card {
     display: flex;
     flex-flow: column nowrap;
@@ -76,8 +78,16 @@ const { name, introduction, avatar, links, base } = Astro.props
     box-shadow: var(--shadow-card);
   }
 
+  .profile-card__info {
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: center;
+    min-width: 0;
+  }
+
   .profile-card__avatar-link {
     display: inline-flex;
+    flex-shrink: 0;
     padding: 0;
     border-radius: 50%;
     cursor: pointer;
@@ -117,12 +127,68 @@ const { name, introduction, avatar, links, base } = Astro.props
   .profile-card__link {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    font-size: 0.875rem;
-    transition: color 0.2s;
+    gap: 0.4rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.78rem;
+    border: 1px solid var(--btn-border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-default);
+    background-color: var(--btn-bg);
+    box-shadow: var(--shadow-subtle);
+    transition:
+      color 0.22s ease,
+      border-color 0.22s ease,
+      background-color 0.22s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
     &:hover {
-      color: var(--tips-default);
+      color: var(--primary);
+      border-color: var(--btn-border-hover);
+      background-color: var(--background-card);
+      transform: translateY(-1px);
+    }
+
+    &:active {
+      transform: translateY(0) scale(0.985);
+    }
+  }
+
+  // 移动端改为紧凑横排卡片，节省纵向空间
+  @media (max-width: 767px) {
+    .profile-card {
+      flex-direction: row;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.15rem;
+    }
+
+    .profile-card__avatar {
+      width: 4rem;
+      height: 4rem;
+    }
+
+    .profile-card__info {
+      align-items: flex-start;
+      flex: 1;
+    }
+
+    .profile-card__name {
+      margin-top: 0;
+      font-size: 1.0625rem;
+    }
+
+    .profile-card__intro {
+      margin-top: 0.2rem;
+      text-align: left;
+      font-size: 0.8125rem;
+    }
+
+    .profile-card__links {
+      justify-content: flex-start;
+      gap: 0.5rem 0.85rem;
+      margin-top: 0.35rem;
     }
   }
 </style>

@@ -55,8 +55,12 @@ export interface BasicPageConfig {
   }
   /** footer 配置 */
   footer?: {
-    /** 底部 footer，默认是 `Copyright © {当前年份}`，会作为 HTML 插入到页尾 */
-    content: string[]
+    /** 终端状态栏左侧主机标识，如 `kixlt@seventh_column` */
+    host?: string
+    /** 页脚个性签名 / 座右铭 */
+    motto?: string
+    /** 兼容旧版 HTML 内容行 */
+    content?: string[]
   }
 }
 
@@ -95,6 +99,8 @@ interface TextConfig {
   emptyPosts: string
   emptyTags: string
   emptyCategories: string
+  tags: string
+  categories: string
   toc: string
   author: string
   publishedAt: string
@@ -216,6 +222,8 @@ export default function defineBlogConfig(config: Partial<BlogConfig>): BlogConfi
         emptyPosts: '无匹配文章',
         emptyTags: '暂无标签',
         emptyCategories: '暂无分类',
+        tags: '标签',
+        categories: '分类',
         toc: '目录',
         author: '作者',
         publishedAt: '发布于',

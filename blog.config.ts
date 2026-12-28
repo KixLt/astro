@@ -13,8 +13,10 @@ export default defineBlogConfig({
       },
     },
     footer: {
+      host: 'kixlt@seventh_column',
+      motto: 'Fight Forever Guardian',
       content: [
-        '<div>Fight Forver Guardian</div>',
+        '<div>Fight Forever Guardian</div>',
       ],
     },
   },
@@ -64,6 +66,8 @@ export default defineBlogConfig({
       emptyPosts: '无匹配文章',
       emptyTags: '暂无标签',
       emptyCategories: '暂无分类',
+      tags: '标签',
+      categories: '分类',
       toc: '目录',
       author: '作者',
       publishedAt: '发布于',

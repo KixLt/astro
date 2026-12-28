@@ -34,12 +34,15 @@ export default defineComponent({
       if (!current)
         return null
 
+      const sizeAttrs = props.size === 'auto'
+        ? {}
+        : { width: props.size, height: props.size }
+
       return h(
         'svg',
         {
           'xmlns': 'http://www.w3.org/2000/svg',
-          'width': props.size,
-          'height': props.size,
+          ...sizeAttrs,
           'aria-hidden': 'true',
           ...current.attrs,
         },

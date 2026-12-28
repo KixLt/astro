@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import cfg from 'blog.config'
 import { computed } from 'vue'
+import SvgIcon from '@/components/icons/SvgIcon.vue'
 import { store } from '@/store/blogStore'
 
 const props = defineProps<{
@@ -47,9 +48,11 @@ function go(page: number) {
       class="pagination__btn"
       type="button"
       :disabled="current <= 1"
+      :aria-label="cfg.WebsiteSettings.text.previousPage"
       @click="go(current - 1)"
     >
-      {{ cfg.WebsiteSettings.text.previousPage }}
+      <SvgIcon name="k-arrow-left" :size="14" class="k-arrow k-arrow--left" />
+      <span>{{ cfg.WebsiteSettings.text.previousPage }}</span>
     </button>
 
     <template v-for="(p, i) in pages" :key="i">
@@ -70,9 +73,11 @@ function go(page: number) {
       class="pagination__btn"
       type="button"
       :disabled="current >= pageCount"
+      :aria-label="cfg.WebsiteSettings.text.nextPage"
       @click="go(current + 1)"
     >
-      {{ cfg.WebsiteSettings.text.nextPage }}
+      <span>{{ cfg.WebsiteSettings.text.nextPage }}</span>
+      <SvgIcon name="k-arrow-right" :size="14" class="k-arrow k-arrow--right" />
     </button>
   </div>
 </template>
@@ -80,6 +85,7 @@ function go(page: number) {
 <style lang="scss" scoped>
   .pagination {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
@@ -88,36 +94,58 @@ function go(page: number) {
 
   .pagination__btn,
   .pagination__num {
-    min-width: 2.25rem;
-    height: 2.25rem;
-    padding: 0 0.5rem;
-    border: 0;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 2.35rem;
+    height: 2.35rem;
+    padding: 0 0.72rem;
+    border: 1px solid var(--btn-border);
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 600;
     color: var(--text-default);
-    background-color: var(--background-card);
+    background-color: var(--btn-bg);
     box-shadow: var(--shadow-subtle);
     cursor: pointer;
     transition:
-      color 0.2s,
-      background-color 0.2s,
-      box-shadow 0.2s;
+      color 0.22s ease,
+      border-color 0.22s ease,
+      background-color 0.22s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+
+    @media (max-width: 640px) {
+      min-width: 2.5rem;
+      height: 2.5rem;
+    }
 
     &:hover:not(:disabled) {
-      color: var(--tips-default);
-      background-color: var(--background-active);
-      box-shadow: var(--shadow-card);
+      color: var(--primary);
+      border-color: var(--btn-border-hover);
+      background-color: var(--background-card);
+      transform: translateY(-1px);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(0) scale(0.98);
     }
 
     &:disabled {
       cursor: not-allowed;
-      opacity: 0.4;
+      opacity: 0.36;
     }
   }
 
-  .pagination__num.is-active {
-    color: #fff;
-    background-color: var(--tips-default);
+  .pagination__num {
+    padding: 0 0.55rem;
+    font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+
+    &.is-active {
+      color: var(--primary);
+      border-color: var(--btn-active-border);
+      background-color: var(--btn-active-bg);
+    }
   }
 
   .pagination__ellipsis {

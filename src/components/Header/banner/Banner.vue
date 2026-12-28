@@ -2,26 +2,30 @@
 import cfg from 'blog.config'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AACanvas from '@/components/AACanvas/index.vue'
+import SvgIcon from '@/components/icons/SvgIcon.vue'
 import { bannerStore, hydrateBannerPrefs } from '@/store/bannerStore'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** 页面标题 */
   title: string
+  /** 标题语义标签（文章详情页使用 'p'，保证每页仅有一个 <h1>） */
+  headingTag?: 'h1' | 'p'
   /** 轮播背景图路径(public 根相对路径,如 '/full/6.webp';http 原样) */
   images: string[]
   /** 站点 base 前缀,如 '/astro' */
   base: string
-}>()
+}>(), {
+  headingTag: 'h1',
+})
 
 const defaultShowBadApple = Boolean(cfg.PageDefaultSettings.banner?.showBadApple)
 const mounted = ref(false)
 const showBadApple = computed(() => (mounted.value ? bannerStore.mode === 'aa' : defaultShowBadApple))
 const active = ref(0)
 const bannerEl = ref<HTMLElement | null>(null)
-const resolved = ref<string[]>([])
+const resolved = computed(() => props.images.map(resolve))
 
 let timer: ReturnType<typeof setInterval> | null = null
-let imagesPreloaded = false
 
 function resolve(src: string) {
   return /^https?:/i.test(src) || src.startsWith('//') ? src : `${props.base}${src}`
@@ -35,22 +39,13 @@ function stopImageCarousel() {
 }
 
 function startImageCarousel() {
-  if (!resolved.value.length)
-    resolved.value = props.images.map(resolve)
-
-  if (!imagesPreloaded) {
-    imagesPreloaded = true
-    // 预载全部图片,避免切换时闪烁
-    for (const src of resolved.value) {
-      const img = new Image()
-      img.src = src
-    }
-  }
-
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return
   // ~5s 切换
   if (resolved.value.length > 1 && !timer) {
     timer = setInterval(() => {
-      active.value = (active.value + 1) % resolved.value.length
+      if (!document.hidden)
+        active.value = (active.value + 1) % resolved.value.length
     }, 5000)
   }
 }
@@ -88,68 +83,27 @@ onBeforeUnmount(() => {
     <AACanvas v-if="showBadApple" :base="base" />
 
     <template v-else>
-      <div
+      <img
         v-for="(src, i) in resolved"
         :key="src"
         class="banner__slide"
         :class="{ 'is-active': i === active }"
-        :style="{ backgroundImage: `url(${src})` }"
+        :src="src"
+        alt=""
+        decoding="async"
+        :fetchpriority="i === 0 ? 'high' : 'low'"
         aria-hidden="true"
-      ></div>
+      />
     </template>
 
     <div class="banner__content">
-      <h1 class="banner__title">
+      <component :is="headingTag" class="banner__title">
         {{ title }}
-      </h1>
+      </component>
     </div>
     <!-- Banner 底部水波纹(Mizuki 风格) -->
     <div id="header-waves" class="banner__waves" aria-hidden="true">
-      <svg
-        class="banner__waves-svg"
-        xmlns="http://www.w3.org/2000/svg"
-        xmlns:xlink="http://www.w3.org/1999/xlink"
-        viewBox="0 20 150 32"
-        preserveAspectRatio="none"
-        shape-rendering="auto"
-      >
-        <defs>
-          <path
-            id="gentle-wave"
-            d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v48h-352z"
-          />
-        </defs>
-        <g class="banner__waves-parallax">
-          <use
-            xlink:href="#gentle-wave"
-            x="48"
-            y="0"
-            class="banner__waves-layer"
-            style="animation-delay: -2s; animation-duration: 7s;"
-          />
-          <use
-            xlink:href="#gentle-wave"
-            x="48"
-            y="3"
-            class="banner__waves-layer"
-            style="animation-delay: -3s; animation-duration: 10s;"
-          />
-          <use
-            xlink:href="#gentle-wave"
-            x="48"
-            y="5"
-            class="banner__waves-layer"
-            style="animation-delay: -4s; animation-duration: 13s;"
-          />
-          <use
-            xlink:href="#gentle-wave"
-            x="48"
-            y="7"
-            class="banner__waves-layer"
-            style="animation-delay: -5s; animation-duration: 20s;"
-          />
-        </g>
-      </svg>
+      <SvgIcon name="banner-waves" size="auto" class="banner__waves-svg" />
     </div>
   </div>
 </template>
@@ -176,13 +130,14 @@ onBeforeUnmount(() => {
       );
     }
 
-    // Mizuki 响应式 Banner 高度
+    // 响应式 Banner 高度：移动端紧凑呈现，确保首屏可见主体内容
     @media (max-width: 767px) {
-      height: max(70vh, 450px);
+      height: clamp(13.5rem, 34svh, 19rem);
+      min-height: 13.5rem;
     }
 
     @media (min-width: 768px) and (max-width: 1279px) {
-      height: max(70vh, 500px);
+      height: clamp(22rem, 52vh, 32rem);
     }
 
     @media (min-width: 1280px) {
@@ -204,13 +159,19 @@ onBeforeUnmount(() => {
   .banner__slide {
     position: absolute;
     inset: 0;
-    background-size: cover;
-    background-position: center;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
     opacity: 0;
     transition: opacity 1.5s ease;
 
     &.is-active {
       opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
     }
   }
 
@@ -219,10 +180,14 @@ onBeforeUnmount(() => {
     z-index: 2;
     padding: 1rem 2rem;
     text-align: center;
+
+    @media (max-width: 767px) {
+      padding: calc(var(--navbar-h) * 0.45) 1.25rem 1.25rem;
+    }
   }
 
   .banner__title {
-    font-size: 2.25rem;
+    font-size: clamp(1.5rem, 5vw, 2.25rem);
     font-weight: 700;
     letter-spacing: 0.05em;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75), 0 0 24px rgba(0, 0, 0, 0.55);
@@ -234,15 +199,16 @@ onBeforeUnmount(() => {
     left: 0;
     z-index: 1;
     width: 100%;
-    height: 10vh;
-    min-height: 50px;
-    max-height: 80px;
+    height: 3.25rem;
+    min-height: 2.75rem;
+    max-height: 3.75rem;
     overflow: visible;
     pointer-events: none;
     isolation: isolate;
 
     @media (min-width: 768px) {
       height: 15vh;
+      min-height: 50px;
       max-height: 150px;
     }
   }
@@ -253,38 +219,41 @@ onBeforeUnmount(() => {
     height: 100%;
     transform: translateZ(0);
     backface-visibility: hidden;
-  }
 
-  .banner__waves-parallax use {
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    will-change: transform;
-    fill: var(--background-default);
-    animation: banner-wave-move 25s cubic-bezier(0.5, 0.5, 0.45, 0.5) infinite;
-  }
+    :deep(.banner__waves-parallax use) {
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      will-change: transform;
+      fill: var(--background-default);
 
-  .banner__waves-layer:nth-child(1) {
-    animation-duration: 7s;
-    animation-delay: -2s;
-    opacity: 0.25;
-  }
+      @media (prefers-reduced-motion: no-preference) {
+        animation: banner-wave-move 25s cubic-bezier(0.5, 0.5, 0.45, 0.5) infinite;
+      }
+    }
 
-  .banner__waves-layer:nth-child(2) {
-    animation-duration: 10s;
-    animation-delay: -3s;
-    opacity: 0.5;
-  }
+    :deep(.banner__waves-layer:nth-child(1)) {
+      animation-duration: 7s;
+      animation-delay: -2s;
+      opacity: 0.25;
+    }
 
-  .banner__waves-layer:nth-child(3) {
-    animation-duration: 13s;
-    animation-delay: -4s;
-    opacity: 0.75;
-  }
+    :deep(.banner__waves-layer:nth-child(2)) {
+      animation-duration: 10s;
+      animation-delay: -3s;
+      opacity: 0.5;
+    }
 
-  .banner__waves-layer:nth-child(4) {
-    animation-duration: 20s;
-    animation-delay: -5s;
-    opacity: 1;
+    :deep(.banner__waves-layer:nth-child(3)) {
+      animation-duration: 13s;
+      animation-delay: -4s;
+      opacity: 0.75;
+    }
+
+    :deep(.banner__waves-layer:nth-child(4)) {
+      animation-duration: 20s;
+      animation-delay: -5s;
+      opacity: 1;
+    }
   }
 
   @keyframes banner-wave-move {

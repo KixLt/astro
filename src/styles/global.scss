@@ -5,20 +5,37 @@
 }
 
 html {
-  font-family: 'Microsoft YaHei', 'Times New Roman', Times, serif;
-  width: 100%;
-  height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
+  font-family: '寒蝉全圆体', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  inline-size: 100%;
+  min-block-size: 100%;
+  overflow-x: clip;
+  scrollbar-gutter: stable;
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.2s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
-  width: 100%;
-  height: 100%;
-  overflow-x: hidden;
-  overflow: visible;
+  inline-size: 100%;
+  min-block-size: 100dvh;
+  overflow-x: clip;
   color: var(--text-default);
+  background-color: var(--background-default);
 
   a {
     color: var(--text-default);
@@ -28,6 +45,34 @@ body {
     &:hover {
       color: var(--tips-default);
     }
+  }
+}
+
+// 统一高对比度键盘焦点环（仅在键盘导航时呈现）
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+// 键盘无障碍跳过导航链接
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10000;
+  padding: 0.55rem 1rem;
+  border-radius: 0.65rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #fff;
+  background-color: var(--primary);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-200%);
+  transition: transform 0.15s ease;
+
+  &:focus-visible {
+    color: #fff;
+    transform: translateY(0);
   }
 }
 
@@ -86,7 +131,6 @@ a {
 }
 
 .transparent_button {
-  font-family: 'SourceHanSansCN-Light';
   position: relative;
   line-height: 1.2;
   color: #ffffff;
@@ -237,6 +281,8 @@ input[type='number'] {
 // 正文 prose 基础样式
 // ─────────────────────────────
 .prose {
+  min-width: 0;
+  max-width: 100%;
   font-size: 1rem;
   line-height: 1.8;
   color: var(--text-default);
@@ -246,7 +292,7 @@ input[type='number'] {
     margin: 1.6em 0 0.8em;
     font-weight: 700;
     line-height: 1.4;
-    scroll-margin-top: 5rem;
+    scroll-margin-top: calc(var(--navbar-h) + 0.75rem);
   }
 
   h1 {
@@ -288,10 +334,12 @@ input[type='number'] {
     color: var(--tips-default);
     text-decoration: underline;
     padding: 0;
+    overflow-wrap: anywhere;
   }
 
   img {
     max-width: 100%;
+    height: auto;
     border-radius: 0.5rem;
   }
 
@@ -310,18 +358,23 @@ input[type='number'] {
     background-color: var(--background-active);
     font-family: Consolas, 'Courier New', monospace;
     font-size: 0.9em;
+    overflow-wrap: anywhere;
   }
 
   pre {
+    max-width: 100%;
     margin: 1em 0;
     padding: 1rem;
     border-radius: 0.5rem;
     background-color: var(--background-active);
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 
     code {
       padding: 0;
       background-color: transparent;
+      overflow-wrap: normal;
+      white-space: pre;
     }
   }
 
@@ -344,6 +397,39 @@ input[type='number'] {
     margin: 2em 0;
     border: none;
     border-top: 1px solid var(--background-active);
+  }
+
+  @media (max-width: 640px) {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+
+    h1 {
+      font-size: 1.45rem;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+    }
+
+    h4 {
+      font-size: 1rem;
+    }
+
+    pre {
+      padding: 0.85rem;
+      font-size: 0.8125rem;
+    }
+
+    table {
+      display: block;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      white-space: nowrap;
+    }
   }
 }
 
@@ -377,6 +463,16 @@ input[type='number'] {
 :root {
   --navbar-h: 4.5rem;
   --panel-top: calc(var(--navbar-h) + 0.75rem);
+
+  @media (max-width: 640px) {
+    --navbar-h: 3.75rem;
+    --panel-top: calc(var(--navbar-h) + 0.5rem);
+  }
+}
+
+// 导航栏进入隐藏态后，纯 CSS :has() 将左右侧栏吸顶位置同步收至顶部 1rem，与导航栏退场同频零重叠
+.page-shell:has(header.navbar_warpper.is-hidden) {
+  --sticky-side-top: 1rem;
 }
 
 .mz-btn-plain {
@@ -462,7 +558,9 @@ input[type='number'] {
 
 @media (max-width: 767.98px) {
   .mz-float-panel {
-    backdrop-filter: none;
+    background: light-dark(rgba(255, 255, 255, 0.96), rgba(28, 29, 40, 0.96));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .mz-float-panel-closed {
@@ -529,6 +627,13 @@ input[type='number'] {
   animation: blog-sse-shimmer 2s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .blog-sse-fade,
+  .blog-sse-progress__bar {
+    animation: none;
+  }
+}
+
 @keyframes blog-sse-shimmer {
   0% {
     background-position: 0% 50%;
@@ -536,5 +641,106 @@ input[type='number'] {
 
   100% {
     background-position: 200% 50%;
+  }
+}
+
+/* ── 全站按钮统一交互令牌与延伸箭杆（方案 A · 原味 404 细框无辉光） ── */
+:root {
+  --btn-border: color-mix(in srgb, var(--text-default) 14%, transparent);
+  --btn-border-hover: color-mix(in srgb, var(--primary) 46%, transparent);
+  --btn-bg: color-mix(in srgb, var(--background-card) 76%, transparent);
+  --btn-active-bg: color-mix(in srgb, var(--primary) 10%, var(--background-card));
+  --btn-active-border: var(--primary);
+}
+
+.k-arrow {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.k-arrow__line {
+  opacity: 0;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.k-arrow__head {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.k-arrow--left {
+  .k-arrow__line {
+    transform: scaleX(0);
+    transform-origin: 12.5px 8px;
+  }
+
+  .k-arrow__head {
+    transform: translateX(1.5px);
+  }
+}
+
+.k-arrow--right {
+  .k-arrow__line {
+    transform: scaleX(0);
+    transform-origin: 3.5px 8px;
+  }
+
+  .k-arrow__head {
+    transform: translateX(-1.5px);
+  }
+}
+
+.k-arrow--up {
+  .k-arrow__line {
+    transform: scaleY(0);
+    transform-origin: 8px 12.5px;
+  }
+
+  .k-arrow__head {
+    transform: translateY(1.5px);
+  }
+}
+
+:where(a, button):not(:disabled):hover .k-arrow--left,
+:where(a, button).is-active .k-arrow--left {
+  .k-arrow__line {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .k-arrow__head {
+    transform: translateX(-2px);
+  }
+}
+
+:where(a, button):not(:disabled):hover .k-arrow--right,
+:where(a, button).is-active .k-arrow--right {
+  .k-arrow__line {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .k-arrow__head {
+    transform: translateX(2px);
+  }
+}
+
+:where(a, button):not(:disabled):hover .k-arrow--up,
+:where(a, button).is-active .k-arrow--up {
+  .k-arrow__line {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  .k-arrow__head {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-arrow__line,
+  .k-arrow__head {
+    transition: none;
   }
 }

@@ -68,13 +68,19 @@ const { Content } = await render(aboutEntry)
 
 <style lang="scss">
   .about {
+    min-width: 0;
     padding: 2rem;
     background-color: var(--background-card);
     border-radius: var(--radius-large);
     box-shadow: var(--shadow-card);
 
     &__content {
+      min-width: 0;
       overflow-wrap: break-word;
+    }
+
+    @media (max-width: 640px) {
+      padding: 1.15rem 1rem;
     }
   }
 </style>

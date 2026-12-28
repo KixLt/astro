@@ -8,7 +8,7 @@ export interface Props {
   slug?: string
 }
 
-const { text = cfg.WebsiteSettings.text.commentPlaceholder, slug } = Astro.props
+const { slug } = Astro.props
 const comment = cfg.WebsiteSettings.comment
 const enabled = Boolean(comment?.enable && comment?.envId)
 const envId = comment?.envId ?? ''
@@ -18,43 +18,41 @@ const path = slug ? `${cfg.WebsiteSettings.base}/blog/${slug}` : Astro.url.pathn
 ---
 
 {
-  enabled
-    ? (
-        <div id="twikoo-comment" class="comment-twikoo"></div>
-        <script is:inline define:vars={{ envId, region, lang, path }}>
-          (() => {
-            if (!window.twikoo) {
-              const script = document.createElement('script')
-              script.src = 'https://cdn.staticfile.org/twikoo/1.6.39/twikoo.all.min.js'
-              script.onload = initTwikoo
-              document.head.appendChild(script)
-            }
-            else {
-              initTwikoo()
-            }
+  enabled && (
+    <>
+      <div id="twikoo-comment" class="comment-twikoo"></div>
+      <script is:inline define:vars={{ envId, region, lang, path }}>
+        (() => {
+          if (!window.twikoo) {
+            const script = document.createElement('script')
+            script.src = 'https://cdn.staticfile.org/twikoo/1.6.39/twikoo.all.min.js'
+            script.onload = initTwikoo
+            document.head.appendChild(script)
+          }
+          else {
+            initTwikoo()
+          }
 
-            function initTwikoo() {
-              const el = document.getElementById('twikoo-comment')
-              if (!el || el.dataset.inited === 'true')
-                return
-              el.dataset.inited = 'true'
-              window.twikoo.init({
-                envId,
-                region,
-                lang,
-                el: '#twikoo-comment',
-                path,
-              })
-            }
-          })()
-        </script>
-      )
-    : (
-        <div></div>
-      )
+          function initTwikoo() {
+            const el = document.getElementById('twikoo-comment')
+            if (!el || el.dataset.inited === 'true')
+              return
+            el.dataset.inited = 'true'
+            window.twikoo.init({
+              envId,
+              region,
+              lang,
+              el: '#twikoo-comment',
+              path,
+            })
+          }
+        })()
+      </script>
+    </>
+  )
 }
 
-<style lang="scss" scoped>
+<style lang="scss">
   .comment-placeholder {
     display: flex;
     align-items: center;

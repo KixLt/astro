@@ -10,20 +10,50 @@ export interface Props {
 
 const { title, description } = Astro.props
 const { base } = cfg.WebsiteSettings
+const speculationRules = JSON.stringify({
+  prefetch: [
+    {
+      where: {
+        and: [
+          { href_matches: '/*' },
+          { not: { href_matches: '/*#*' } },
+        ],
+      },
+      eagerness: 'moderate',
+    },
+  ],
+})
 ---
 
 <html lang="zh" data-theme="auto">
   <head>
     <HeadMeta title={title} description={description} />
     <link rel="icon" href={`${base}/favicon.svg`} />
+    <link rel="preconnect" href="https://fontsapi.zeoseven.com" crossorigin />
+    <link rel="stylesheet" href="https://fontsapi.zeoseven.com/3/main/result.css" />
     <script is:inline>
       (() => {
         const root = document.documentElement
-        const theme = localStorage.getItem('theme')
-        if (theme === 'light' || theme === 'dark' || theme === 'auto')
-          root.dataset.theme = theme
+        const meta = document.querySelector('meta[name="color-scheme"]')
+        let theme = null
+        let rawHue = null
+        try {
+          theme = localStorage.getItem('theme')
+          rawHue = localStorage.getItem('hue')
+        }
+        catch {}
 
-        const rawHue = localStorage.getItem('hue')
+        if (theme === 'light' || theme === 'dark') {
+          root.dataset.theme = theme
+          if (meta)
+            meta.setAttribute('content', theme)
+        }
+        else {
+          root.dataset.theme = 'auto'
+          if (meta)
+            meta.setAttribute('content', 'light dark')
+        }
+
         if (rawHue !== null && rawHue !== '') {
           const hue = Number(rawHue)
           if (Number.isFinite(hue) && hue >= 0 && hue <= 360) {
@@ -35,6 +65,7 @@ const { base } = cfg.WebsiteSettings
         }
       })()
     </script>
+    <script is:inline type="speculationrules" set:html={speculationRules} />
     <slot name="head" />
   </head>
   <body>
@@ -60,6 +91,10 @@ const { base } = cfg.WebsiteSettings
     >
       :root {
         color-scheme: light dark;
+        interpolate-size: allow-keywords;
+        accent-color: var(--primary);
+        scrollbar-color: light-dark(rgba(0, 0, 0, 0.24), rgba(255, 255, 255, 0.24)) transparent;
+        scrollbar-width: thin;
         --background-default: light-dark(var(--lightBg), var(--darkBg));
         --background-card: light-dark(var(--lightCard), var(--darkCard));
         --background-surface: light-dark(#f2f3f7, #252529);
@@ -89,6 +124,23 @@ const { base } = cfg.WebsiteSettings
       }
       :root[data-theme='dark'] {
         color-scheme: dark;
+      }
+      @supports not (scrollbar-color: auto) {
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+          border-radius: 999px;
+          background-color: light-dark(rgba(0, 0, 0, 0.24), rgba(255, 255, 255, 0.24));
+        }
+      }
+      ::selection {
+        color: #fff;
+        background-color: color-mix(in srgb, var(--primary) 82%, transparent);
       }
     </style>
   </body>
