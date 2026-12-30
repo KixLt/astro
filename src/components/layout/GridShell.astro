@@ -4,41 +4,56 @@ export interface Props {
 }
 
 const { class: className } = Astro.props
+const hasLeftSticky = Astro.slots.has('left-sticky')
 ---
 
 <div class:list={['grid-shell', className]}>
   <aside class="grid-shell__left">
-    <slot name="left" />
+    <div class="grid-shell__left-flow">
+      <slot name="left" />
+    </div>
+    {hasLeftSticky && (
+      <div class="grid-shell__left-sticky">
+        <slot name="left-sticky" />
+      </div>
+    )}
   </aside>
   <div class="grid-shell__middle">
     <slot name="middle" />
   </div>
-  <aside class="grid-shell__right">
-    <slot name="right" />
-  </aside>
 </div>
 
 <style lang="scss">
   .grid-shell {
     display: grid;
-    grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr) var(--layout-sidebar-width);
+    grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
     gap: 1rem;
-    width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 2rem));
+    width: var(--layout-content-width);
     margin: 0 auto;
-    padding: 1rem;
+    padding: 1rem var(--layout-content-gutter);
     align-items: start;
 
     &__left,
-    &__middle,
-    &__right {
+    &__middle {
       min-width: 0;
     }
 
-    &__left,
-    &__right {
+    &__left {
       display: flex;
       flex-direction: column;
       gap: 1rem;
+      align-self: stretch;
+    }
+
+    &__left-flow,
+    &__left-sticky {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    &__left-sticky {
       position: sticky;
       top: var(--sticky-side-top, calc(var(--navbar-h) + 1rem));
       transition: top 0.4s cubic-bezier(0.4, 0, 0.2, 1);
@@ -48,49 +63,40 @@ const { class: className } = Astro.props
       }
     }
 
-    @media (min-width: 768px) and (max-width: 1023px) {
-      // 平板:左侧栏保持,中间内容与右侧栏上下堆叠
-      grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
-      grid-template-areas:
-        'left middle'
-        'left right';
-
-      &__left {
-        grid-area: left;
-        position: sticky;
-        top: var(--sticky-side-top, calc(var(--navbar-h) + 1rem));
-      }
-
-      &__middle {
-        grid-area: middle;
-      }
-
-      &__right {
-        grid-area: right;
-        position: static;
-      }
-    }
-
-    @media (max-width: 767px) {
+    // 小于 1024px 遵循 Fuwari 响应式：正文独占 100% 居中，侧边栏自然下沉
+    @media (max-width: 1023px) {
       grid-template-columns: minmax(0, 1fr);
-      gap: 0.75rem;
-      width: 100%;
-      max-width: none;
-      padding: 0.75rem;
 
       &__middle {
         order: 1;
       }
 
-      &__right {
+      &__left {
         order: 2;
-        position: static;
-        gap: 0.75rem;
+        align-self: auto;
       }
 
-      &__left {
-        order: 3;
+      &__left-sticky {
         position: static;
+      }
+    }
+
+    @media (min-width: 768px) and (max-width: 1023px) {
+      &__left-flow,
+      &__left-sticky {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
+    }
+
+    @media (max-width: 767px) {
+      gap: 0.75rem;
+      padding-block: 0.75rem;
+
+      &__left,
+      &__left-flow,
+      &__left-sticky {
         gap: 0.75rem;
       }
     }

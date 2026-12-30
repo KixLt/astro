@@ -1,0 +1,105 @@
+---
+import '../../styles/reading-width-preview.css'
+---
+
+<!doctype html>
+<html lang="zh-CN" data-model="recommended" data-guides="true">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>阅读宽度 · 预览画布</title>
+  </head>
+  <body>
+    <header class="preview-nav">
+      <span class="preview-brand">山间来信</span>
+      <a href="#reading-start">阅读笔记</a>
+      <span class="preview-edition">关于设计与日常</span>
+    </header>
+    <div class="layout-shell" data-measure="shell">
+      <aside class="left-sidebar" data-sidebar="左侧栏">
+        <div class="side-card">
+          <div class="author-mark" aria-hidden="true">山</div>
+          <h2>把想法留在这里</h2>
+          <p>前端、设计，以及缓慢而具体的生活。</p>
+          <nav aria-label="阅读导航">
+            <a href="#reading-start">本篇文章</a>
+            <a href="#measure">留白与行长</a>
+            <a href="#wide-media">宽媒体</a>
+            <a href="#long-content">代码与表格</a>
+          </nav>
+          <span class="side-footnote">专注阅读，保留余地。</span>
+        </div>
+      </aside>
+      <div class="doc-region">
+        <div class="doc-grid">
+          <main class="article-card">
+            <article class="article-inner">
+              <header class="article-heading copy" id="reading-start">
+                <p class="article-meta">设计笔记 · 约 4 分钟</p>
+                <h1>给文字一点空间，<br />也给阅读一点余地</h1>
+                <p class="article-deck">屏幕可以无限延伸，舒适的阅读却不需要。</p>
+              </header>
+              <div class="article-flow">
+                <section class="copy" data-measure="prose" id="measure">
+                  <h2>留白不是被浪费的空间</h2>
+                  <p>打开一篇文章，先感受到的往往不是某一句话，而是文字与页面之间的距离。两侧留白让视线有地方停靠，适当的行长则让下一行更容易被找到。好的阅读区域，不必努力填满每一块屏幕。</p>
+                  <p>窄屏上，让内容自然铺开；桌面上，给正文一个稳定的上限；更宽的显示器上，把多出来的空间还给留白。导航与目录可以陪在两侧，但不应该在空间不足时，把文章挤成一条细缝。</p>
+                  <blockquote>先为文字确定边界，再为界面分配余下的空间。</blockquote>
+                </section>
+                <figure class="wide-media" id="wide-media" data-measure="media">
+                  <div class="landscape" role="img" aria-label="由近到远的山形轮廓，观察宽媒体是否突破正文边界">
+                    <div class="landscape-sun"></div>
+                    <div class="mountain mountain-back"></div>
+                    <div class="mountain mountain-front"></div>
+                    <span>留一点空间，看见远处。</span>
+                  </div>
+                  <figcaption>同一张宽幅画面：观察它与段落边界的关系。</figcaption>
+                </figure>
+                <section class="copy">
+                  <h2>文字与图片，不必共享同一个上限</h2>
+                  <p>段落关心的是行长，图片关心的是细节。把它们放在不同的宽度轨道上，既能保持阅读节奏，也能给复杂图表、摄影和设计作品更完整的展示空间。</p>
+                  <p lang="en">A readable layout is not a fixed percentage of the screen. It is a relationship between the measure of the text, the surrounding navigation, and the space that remains.</p>
+                </section>
+                <section class="copy" id="long-content">
+                  <h2>长内容只在自己的容器内滚动</h2>
+                  <p>长代码和宽表格不应该撑破整个页面。尝试缩小视口，再用键盘或触摸横向滚动下面的区域。</p>
+                  <pre tabindex="0" aria-label="可横向滚动的 CSS 代码"><code>{`.reading {
+  inline-size: min(100%, 46rem);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.shell { grid-template-columns: 15rem minmax(0, 1fr) 13rem; }`}</code></pre>
+                  <div class="table-scroll" role="region" aria-label="可横向滚动的布局比较表" tabindex="0">
+                    <table>
+                      <caption>阅读区域的三个独立约束</caption>
+                      <thead><tr><th>区域</th><th>优先目标</th><th>窄屏行为</th><th>宽屏行为</th></tr></thead>
+                      <tbody>
+                        <tr><td>页面外壳</td><td>控制整体节奏</td><td>保留安全边距</td><td>达到上限后居中</td></tr>
+                        <tr><td>文章正文</td><td>稳定文字行长</td><td>跟随可用空间</td><td>独立限制最大宽度</td></tr>
+                        <tr><td>导航与目录</td><td>辅助定位信息</td><td>折叠或移到下方</td><td>有空间时再出现</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="long-token">长链接换行检查：reading-layout.example/articles/understanding-the-relationship-between-the-page-shell-and-the-readable-content-width</p>
+                </section>
+              </div>
+            </article>
+          </main>
+          <aside class="right-sidebar" data-sidebar="右侧栏">
+            <div class="side-card">
+              <h2>这篇文章</h2>
+              <nav aria-label="文章目录">
+                <a href="#measure">留白与行长</a>
+                <a href="#wide-media">给图片更宽的轨道</a>
+                <a href="#long-content">代码与表格</a>
+              </nav>
+              <p class="side-footnote">目录是辅助，正文才是主角。</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+    <script src="../../scripts/reading-width-preview.ts"></script>
+  </body>
+</html>

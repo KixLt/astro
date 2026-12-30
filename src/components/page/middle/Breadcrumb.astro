@@ -7,9 +7,21 @@ export interface Props {
   base: string
   /** 面包屑项(不含"首页",首页以主页图标渲染并指向 base+'/blog') */
   items: { text: string, href?: string }[]
+  /** 超过该字数时截断并追加省略号(默认 8) */
+  maxLength?: number
 }
 
-const { base, items } = Astro.props
+const { base, items, maxLength = 8 } = Astro.props
+
+function formatText(text: string): { display: string, truncated: boolean } {
+  const chars = Array.from(text)
+  if (chars.length <= maxLength)
+    return { display: text, truncated: false }
+  return {
+    display: `${chars.slice(0, maxLength).join('').trimEnd()}…`,
+    truncated: true,
+  }
+}
 ---
 
 <nav class="breadcrumb" aria-label={cfg.WebsiteSettings.text.breadcrumb}>
@@ -18,16 +30,35 @@ const { base, items } = Astro.props
   </a>
 
   {
-    items.map(item => (
-      <span class="breadcrumb__seg">
-        <Icon class="breadcrumb__sep" name="chevron-right" size={14} />
-        {
-          item.href
-            ? <a class="breadcrumb__item" href={item.href}>{item.text}</a>
-            : <span class="breadcrumb__item breadcrumb__item--current">{item.text}</span>
-        }
-      </span>
-    ))
+    items.map((item) => {
+      const { display, truncated } = formatText(item.text)
+      return (
+        <span class="breadcrumb__seg">
+          <Icon class="breadcrumb__sep" name="chevron-right" size={14} />
+          {
+            item.href
+              ? (
+                  <a
+                    class="breadcrumb__item"
+                    href={item.href}
+                    title={truncated ? item.text : undefined}
+                  >
+                    {display}
+                  </a>
+                )
+              : (
+                  <span
+                    class="breadcrumb__item breadcrumb__item--current"
+                    aria-current="page"
+                    title={truncated ? item.text : undefined}
+                  >
+                    {display}
+                  </span>
+                )
+          }
+        </span>
+      )
+    })
   }
 </nav>
 
@@ -58,21 +89,18 @@ const { base, items } = Astro.props
   width: 2.15rem;
   height: 2.15rem;
   padding: 0;
-  border: 1px solid var(--btn-border);
+  border: 0;
   border-radius: 9999px;
   color: var(--primary);
   background-color: var(--btn-bg);
-  box-shadow: var(--shadow-subtle);
   transition:
     color 0.22s ease,
-    border-color 0.22s ease,
     background-color 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
-    background-color: var(--background-card);
+    background-color: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 
@@ -97,24 +125,21 @@ const { base, items } = Astro.props
   display: inline-flex;
   align-items: center;
   padding: 0.3rem 0.9rem;
-  border: 1px solid var(--btn-border);
+  border: 0;
   border-radius: 9999px;
   font-size: 0.85rem;
   font-weight: 500;
   white-space: nowrap;
   color: var(--text-default);
   background-color: var(--btn-bg);
-  box-shadow: var(--shadow-subtle);
   transition:
     color 0.22s ease,
-    border-color 0.22s ease,
     background-color 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
-    background-color: var(--background-card);
+    background-color: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 
@@ -124,13 +149,11 @@ const { base, items } = Astro.props
 
   &--current {
     color: var(--primary);
-    border-color: var(--btn-active-border);
     background-color: var(--btn-active-bg);
     font-weight: 600;
 
     &:hover {
       color: var(--primary);
-      border-color: var(--btn-active-border);
       background-color: var(--btn-active-bg);
       transform: none;
     }

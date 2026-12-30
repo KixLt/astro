@@ -1,1 +1,1 @@
-coder gamer
+just a gamer

@@ -35,7 +35,7 @@ const index = allPosts.findIndex(item => item.id === slug)
 const prev = index > 0 ? toPostMeta(allPosts[index - 1]) : undefined
 const next = index < allPosts.length - 1 ? toPostMeta(allPosts[index + 1]) : undefined
 
-const { tags, categories } = getTaxonomyCounts(allPosts.map(item => item.data))
+const { tags, categories } = getTaxonomyCounts(allPosts.map(toPostMeta))
 
 const dateText = entry.data.pubDate.toLocaleDateString('zh-CN', {
   year: 'numeric',
@@ -54,6 +54,10 @@ const dateText = entry.data.pubDate.toLocaleDateString('zh-CN', {
         links={cfg.UserInfo.link}
         base={base}
       />
+      <CategoryList client:load categories={categories} isDetail={true} base={base} />
+    </Fragment>
+    <Fragment slot="left-sticky">
+      <Toc client:load headings={headings} />
       <TagList client:load tags={tags} isDetail={true} base={base} />
     </Fragment>
     <Fragment slot="middle">
@@ -69,9 +73,9 @@ const dateText = entry.data.pubDate.toLocaleDateString('zh-CN', {
         <div class="post__meta">
           <time datetime={entry.data.pubDate.toISOString()}>{dateText}</time>
           {
-            entry.data.category && (
-              <a class="post__category" href={`${base}/blog?category=${encodeURIComponent(entry.data.category)}`}>
-                {entry.data.category}
+            post.category && (
+              <a class="post__category" href={`${base}/blog?category=${encodeURIComponent(post.category)}`}>
+                {post.category}
               </a>
             )
           }
@@ -115,10 +119,6 @@ const dateText = entry.data.pubDate.toLocaleDateString('zh-CN', {
         <CommentPlaceholder slug={entry.id} />
         <PrevNext prev={prev} next={next} base={base} />
       </article>
-    </Fragment>
-    <Fragment slot="right">
-      <CategoryList client:load categories={categories} isDetail={true} base={base} />
-      <Toc client:load headings={headings} />
     </Fragment>
   </GridShell>
 </PageLayout>

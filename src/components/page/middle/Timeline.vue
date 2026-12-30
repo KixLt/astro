@@ -283,7 +283,7 @@ function monthHeatLevel(count: number) {
 .activity-board__reset {
   flex-shrink: 0;
   padding: 0.3rem 0.8rem;
-  border: 1px solid var(--btn-border);
+  border: 0;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -292,14 +292,12 @@ function monthHeatLevel(count: number) {
   cursor: pointer;
   transition:
     color 0.22s ease,
-    border-color 0.22s ease,
     background-color 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
-    background-color: var(--background-card);
+    background-color: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 
@@ -367,14 +365,13 @@ function monthHeatLevel(count: number) {
   width: 100%;
   min-height: 2.35rem;
   padding: 0.45rem 0.5rem;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 0.7rem;
   text-align: left;
   color: var(--text-default);
   background-color: transparent;
   cursor: pointer;
   transition:
-    border-color 0.22s ease,
     background-color 0.22s ease,
     opacity 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
@@ -385,8 +382,7 @@ function monthHeatLevel(count: number) {
   }
 
   &:hover {
-    border-color: var(--btn-border-hover);
-    background-color: var(--btn-bg);
+    background-color: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 
@@ -395,7 +391,6 @@ function monthHeatLevel(count: number) {
   }
 
   &.is-selected {
-    border-color: var(--btn-active-border);
     background-color: var(--btn-active-bg);
   }
 

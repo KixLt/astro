@@ -26,14 +26,14 @@ const pageSize = cfg.pages.blog?.PageArticleCount ?? 10
         links={cfg.UserInfo.link}
         base={base}
       />
+    </Fragment>
+    <Fragment slot="left-sticky">
+      <CategoryList client:load categories={categories} isDetail={false} base={base} />
       <TagList client:load tags={tags} isDetail={false} base={base} />
     </Fragment>
     <Fragment slot="middle">
       <Breadcrumb base={base} items={[{ text: cfg.WebsiteSettings.text.blog }]} />
       <BlogList client:load posts={posts} pageSize={pageSize} base={base} />
-    </Fragment>
-    <Fragment slot="right">
-      <CategoryList client:load categories={categories} isDetail={false} base={base} />
     </Fragment>
   </GridShell>
 </PageLayout>

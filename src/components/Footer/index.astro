@@ -90,8 +90,9 @@ const formattedWords = totalWords >= 1000
     /* 移动端保持文档流自然落底，不侵占小屏阅读高度 */
     position: static;
     z-index: 30;
-    inline-size: 100%;
-    padding: 0.75rem 0.75rem max(1.1rem, env(safe-area-inset-bottom));
+    inline-size: var(--layout-content-width);
+    margin-inline: auto;
+    padding: 0.75rem var(--layout-content-gutter) max(1.1rem, env(safe-area-inset-bottom));
     font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
     color: var(--text-default);
     background-color: var(--background-default);
@@ -100,7 +101,7 @@ const formattedWords = totalWords >= 1000
     @media (min-width: 1024px) and (min-height: 540px) {
       position: sticky;
       inset-block-end: 0;
-      padding: 0.55rem 1.25rem 0.75rem;
+      padding: 0.55rem var(--layout-content-gutter) 0.75rem;
 
       /* 顶缘极轻同色羽化渐变，让滚过的正文柔和淡入而非被硬边截断 */
       &::before {
@@ -122,7 +123,6 @@ const formattedWords = totalWords >= 1000
     justify-content: space-between;
     gap: 0.7rem 1.1rem;
     width: 100%;
-    max-width: var(--layout-page-width);
     margin: 0 auto;
     padding: 0.78rem 1.15rem;
     border-radius: 0.9rem;
@@ -239,25 +239,22 @@ const formattedWords = totalWords >= 1000
     gap: 0.36rem;
     min-height: 1.95rem;
     padding: 0.22rem 0.72rem;
-    border: 1px solid var(--btn-border);
+    border: 0;
     border-radius: 999px;
     font-family: inherit;
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--text-default);
     background-color: var(--btn-bg);
-    box-shadow: var(--shadow-subtle);
     cursor: pointer;
     transition:
       color 0.22s ease,
-      border-color 0.22s ease,
       background-color 0.22s ease,
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
     &:hover {
       color: var(--primary);
-      border-color: var(--btn-border-hover);
-      background-color: var(--background-card);
+      background-color: var(--btn-hover-bg);
       transform: translateY(-1px);
     }
 
@@ -273,7 +270,6 @@ const formattedWords = totalWords >= 1000
     justify-content: space-between;
     gap: 0.4rem 1rem;
     width: 100%;
-    max-width: var(--layout-page-width);
     margin: 0.4rem auto 0;
     padding: 0 0.4rem;
     font-size: 0.72rem;

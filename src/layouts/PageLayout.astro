@@ -14,6 +14,8 @@ export interface Props {
   hideNav?: boolean
   /** 隐藏 Banner */
   hideBanner?: boolean
+  /** 隐藏底部页脚 */
+  hideFooter?: boolean
   /** Banner 标题覆盖 */
   bannerTitle?: string
   /** Banner 标题标签层级（文章详情页传 'p' 避免页面出现双 <h1>） */
@@ -27,6 +29,7 @@ const {
   description,
   hideNav = false,
   hideBanner = false,
+  hideFooter = false,
   bannerTitle,
   bannerHeadingTag = 'h1',
   bannerImages,
@@ -47,7 +50,7 @@ const banner = {
 
 <BaseLayout title={title} description={description}>
   <slot name="head" slot="head" />
-  <div class="page-shell">
+  <div class:list={['page-shell', { 'page-shell--no-nav': hideNav }]}>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     {!hideNav && (
       <slot name="nav">
@@ -76,11 +79,13 @@ const banner = {
         <slot />
       </main>
     </div>
-    <Footer />
+    {!hideFooter && <Footer />}
   </div>
   <style>
     .page-shell {
       --sticky-side-top: calc(var(--navbar-h) + 1rem);
+      --layout-content-width: min(100%, var(--layout-page-width));
+      --layout-content-gutter: 1rem;
 
       position: relative;
       display: flex;
@@ -89,6 +94,17 @@ const banner = {
       inline-size: 100%;
       isolation: isolate;
       background-color: var(--background-default);
+    }
+
+    @media (max-width: 767px) {
+      .page-shell {
+        --layout-content-gutter: 0.75rem;
+      }
+    }
+
+    .page-shell--no-nav {
+      --navbar-h: 0px;
+      --sticky-side-top: 1rem;
     }
 
     .page-shell__curtain {

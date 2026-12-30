@@ -1,0 +1,17 @@
+---
+import cfg from 'blog.config'
+import ColorSystemDemo from '@/components/page/ColorSystemDemo.vue'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+
+const { base } = cfg.WebsiteSettings
+---
+
+<BaseLayout title="开源颜色体系对比 Demo" description="交互实测 Fuwari OKLCH、Catppuccin、Flexoki、Everforest、Radix Slate、Rosé Pine、Nord、GitHub Primer 与 Tokyo Night 颜色体系">
+  <ColorSystemDemo
+    client:load
+    base={base}
+    avatar={cfg.UserInfo.avatar}
+    userName={cfg.UserInfo.name}
+    userIntro={cfg.UserInfo.introduction}
+  />
+</BaseLayout>

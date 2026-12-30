@@ -58,14 +58,12 @@ const { prev, next, base } = Astro.props
   min-height: 3.25rem;
   padding: 0.65rem 1.1rem;
   overflow: hidden;
-  border: 1px solid var(--btn-border);
+  border: 0;
   border-radius: var(--radius-large);
   color: var(--text-default);
   background-color: var(--btn-bg);
-  box-shadow: var(--shadow-subtle);
   transition:
     color 0.25s ease,
-    border-color 0.25s ease,
     background-color 0.25s ease,
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -75,8 +73,7 @@ const { prev, next, base } = Astro.props
 
   &:hover {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
-    background-color: var(--background-card);
+    background-color: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 

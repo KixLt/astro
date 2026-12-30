@@ -58,7 +58,7 @@ function onClick(name: string) {
         <span class="category-list__left">
           <SvgIcon
             name="k-arrow-right"
-            :size="13"
+            :size="11"
             class="k-arrow k-arrow--right category-list__arrow"
           />
           <span class="category-list__name">{{ cat.name }}</span>
@@ -73,8 +73,8 @@ function onClick(name: string) {
   .category-list {
     display: flex;
     flex-flow: column nowrap;
-    gap: 0.75rem;
-    padding: 1rem;
+    gap: 0.6rem;
+    padding: 1.05rem 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
     background-color: var(--background-card);
@@ -84,9 +84,10 @@ function onClick(name: string) {
   .category-list__title {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    flex-shrink: 0;
+    gap: 0.42rem;
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.25;
     color: var(--text-default);
@@ -94,8 +95,8 @@ function onClick(name: string) {
     &::before {
       content: '';
       flex-shrink: 0;
-      width: 0.25rem;
-      height: 1rem;
+      width: 0.2rem;
+      height: 0.85rem;
       border-radius: 999px;
       background-color: var(--primary);
     }
@@ -104,11 +105,11 @@ function onClick(name: string) {
   .category-list__items {
     display: flex;
     flex-flow: column nowrap;
-    gap: 0.35rem;
+    gap: 0.28rem;
   }
 
   .category-list__empty {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     text-align: center;
     color: var(--tips-default);
   }
@@ -117,29 +118,27 @@ function onClick(name: string) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    min-height: 2.35rem;
-    padding: 0.42rem 0.78rem;
-    border: 1px solid transparent;
-    border-radius: 0.7rem;
-    font-size: 0.9rem;
+    gap: 0.4rem;
+    min-height: 1.95rem;
+    padding: 0.3rem 0.65rem;
+    border: 0;
+    border-radius: 0.55rem;
+    font-size: 0.8125rem;
     color: var(--text-default);
     background-color: transparent;
     cursor: pointer;
     transition:
       color 0.22s ease,
-      border-color 0.22s ease,
       background-color 0.22s ease,
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
     @media (max-width: 640px) {
-      min-height: 2.5rem;
+      min-height: 2.25rem;
     }
 
     &:hover {
       color: var(--primary);
-      border-color: var(--btn-border-hover);
-      background-color: var(--btn-bg);
+      background-color: var(--btn-hover-bg);
       transform: translateY(-1px);
 
       .category-list__arrow {
@@ -153,7 +152,6 @@ function onClick(name: string) {
 
     &.is-active {
       color: var(--primary);
-      border-color: var(--btn-active-border);
       background-color: var(--btn-active-bg);
       font-weight: 600;
 
@@ -166,7 +164,7 @@ function onClick(name: string) {
   .category-list__left {
     display: inline-flex;
     align-items: center;
-    gap: 0.48rem;
+    gap: 0.38rem;
     min-width: 0;
   }
 
@@ -176,7 +174,7 @@ function onClick(name: string) {
   }
 
   .category-list__count {
-    font-size: 0.74rem;
+    font-size: 0.68rem;
     opacity: 0.62;
   }
 </style>

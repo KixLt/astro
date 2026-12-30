@@ -264,7 +264,7 @@ function formatDate(iso: string) {
     }
   }
 
-  // ── 无封面:右侧常驻 404 细框胶囊进入按钮 ──
+  // ── 无封面:右侧常驻无边框色调圆形进入按钮 ──
   .article-card__enter {
     position: absolute;
     top: 50%;
@@ -274,22 +274,19 @@ function formatDate(iso: string) {
     justify-content: center;
     width: 2.85rem;
     height: 2.85rem;
-    border: 1px solid var(--btn-border);
+    border: 0;
     border-radius: 999px;
     color: var(--text-default);
     background-color: var(--btn-bg);
-    box-shadow: var(--shadow-subtle);
     transform: translateY(-50%);
     transition:
       color 0.25s ease,
-      border-color 0.25s ease,
       background-color 0.25s ease,
       transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 
     &:hover {
       color: var(--primary);
-      border-color: var(--btn-border-hover);
-      background-color: var(--background-card);
+      background-color: var(--btn-hover-bg);
       transform: translateY(calc(-50% - 1px));
     }
 

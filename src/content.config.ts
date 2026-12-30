@@ -3,7 +3,8 @@ import { z } from 'astro/zod'
 import { defineCollection } from 'astro:content'
 
 const blog = defineCollection({
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/blog' }),
+  // 扫描根目录及一级子目录中的 md/mdx（不递归扫描更深层级）；子目录名自动作为分类名
+  loader: glob({ pattern: ['*.{md,mdx}', '*/*.{md,mdx}'], base: './src/content/blog' }),
   schema: z.object({
     title: z.string(),
     description: z.string(),

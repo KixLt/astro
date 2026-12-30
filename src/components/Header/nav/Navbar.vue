@@ -11,6 +11,12 @@ import {
   toggleBannerPlay,
 } from '@/store/bannerStore'
 import { store } from '@/store/blogStore'
+import {
+  DEFAULT_ACCENT_ID,
+  DEFAULT_HUE,
+  findTokyoAccent,
+  TOKYO_NIGHT_ACCENTS,
+} from '@/utils/themePalette'
 
 interface NavLink {
   text: string
@@ -179,26 +185,46 @@ function onSystemThemeChange(e: MediaQueryListEvent) {
   systemDark.value = e.matches
 }
 
-// ── 主题色(设置面板) ──
-const hue = ref(260)
-const DEFAULT_HUE = 260
+// ── 主题色(设置面板：Tokyo Night 官方强调色 + 自定义色相) ──
+const hue = ref(DEFAULT_HUE)
+const activeAccentId = ref<string>(DEFAULT_ACCENT_ID)
+
+const currentAccentLabel = computed(() => {
+  const preset = findTokyoAccent(activeAccentId.value)
+  return preset ? preset.name : `${hue.value}°`
+})
+
+function applyAccent(id: string, persist = true) {
+  const preset = findTokyoAccent(id) ?? TOKYO_NIGHT_ACCENTS[0]!
+  activeAccentId.value = preset.id
+  hue.value = preset.hue
+  const root = document.documentElement
+  const color = `light-dark(${preset.light}, ${preset.dark})`
+  root.style.setProperty('--hue', String(preset.hue))
+  root.style.setProperty('--primary', color)
+  root.style.setProperty('--tips-default', color)
+  if (!persist)
+    return
+  try {
+    localStorage.setItem('accent', preset.id)
+    localStorage.removeItem('hue')
+  }
+  catch {}
+}
 
 function applyHue(value: number, persist = true) {
   hue.value = value
+  activeAccentId.value = 'custom'
   const root = document.documentElement
+  const color = `light-dark(hsl(${value} 78% 48%), hsl(${value} 86% 73%))`
   root.style.setProperty('--hue', String(value))
-  root.style.setProperty(
-    '--primary',
-    `light-dark(hsl(${value} 80% 55%), hsl(${value} 80% 70%))`,
-  )
-  root.style.setProperty(
-    '--tips-default',
-    `light-dark(hsl(${value} 80% 55%), hsl(${value} 80% 70%))`,
-  )
+  root.style.setProperty('--primary', color)
+  root.style.setProperty('--tips-default', color)
   if (!persist)
     return
   try {
     localStorage.setItem('hue', String(value))
+    localStorage.removeItem('accent')
   }
   catch {}
 }
@@ -207,6 +233,10 @@ function onStorageChange(e: StorageEvent) {
   if (e.key === 'theme') {
     const next = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'auto'
     applyTheme(next, false)
+  }
+  else if (e.key === 'accent' && e.newValue) {
+    if (findTokyoAccent(e.newValue))
+      applyAccent(e.newValue, false)
   }
   else if (e.key === 'hue' && e.newValue !== null && e.newValue !== '') {
     const nextHue = Number(e.newValue)
@@ -222,7 +252,7 @@ function onHueInput(e: Event) {
 }
 
 function resetHue() {
-  applyHue(DEFAULT_HUE)
+  applyAccent(DEFAULT_ACCENT_ID)
 }
 
 // ── 链接工具 ──
@@ -328,9 +358,11 @@ onMounted(() => {
   mql.value = window.matchMedia('(prefers-color-scheme: dark)')
   systemDark.value = mql.value.matches
   let savedTheme: string | null = null
+  let savedAccent: string | null = null
   let rawHue: string | null = null
   try {
     savedTheme = localStorage.getItem('theme')
+    savedAccent = localStorage.getItem('accent')
     rawHue = localStorage.getItem('hue')
   }
   catch {}
@@ -344,11 +376,17 @@ onMounted(() => {
   hydrateBannerPrefs()
   mounted.value = true
 
-  // 主题色初始化
-  if (rawHue !== null && rawHue !== '') {
+  // 主题色初始化：优先官方 Tokyo Night 强调色，其次自定义色相，默认霓虹蓝
+  if (savedAccent && findTokyoAccent(savedAccent)) {
+    applyAccent(savedAccent, false)
+  }
+  else if (rawHue !== null && rawHue !== '') {
     const savedHue = Number(rawHue)
     if (Number.isFinite(savedHue) && savedHue >= 0 && savedHue <= 360)
       applyHue(savedHue, false)
+  }
+  else {
+    applyAccent(DEFAULT_ACCENT_ID, false)
   }
 
   window.addEventListener('storage', onStorageChange)
@@ -592,7 +630,10 @@ onBeforeUnmount(() => {
       <div class="settings-panel__section">
         <div class="settings-panel__header">
           <span class="settings-panel__title">{{ cfg.WebsiteSettings.text.themeColor }}</span>
-          <span class="settings-panel__value">{{ hue }}</span>
+          <span class="settings-panel__value">
+            <span class="settings-panel__value-dot" aria-hidden="true"></span>
+            {{ currentAccentLabel }}
+          </span>
           <button
             class="settings-panel__reset"
             type="button"
@@ -601,6 +642,32 @@ onBeforeUnmount(() => {
           >
             <SvgIcon name="refresh" :size="14" />
           </button>
+        </div>
+
+        <div class="settings-panel__accents" role="radiogroup" aria-label="Tokyo Night 强调色">
+          <button
+            v-for="item in TOKYO_NIGHT_ACCENTS"
+            :key="item.id"
+            type="button"
+            role="radio"
+            class="settings-panel__accent-btn"
+            :class="{ 'is-active': activeAccentId === item.id }"
+            :aria-checked="activeAccentId === item.id"
+            :title="`Tokyo Night ${item.en} (${item.name})`"
+            @click="applyAccent(item.id)"
+          >
+            <span
+              class="settings-panel__accent-dot"
+              :style="{ background: `light-dark(${item.light}, ${item.dark})` }"
+              aria-hidden="true"
+            ></span>
+            <span>{{ item.name }}</span>
+          </button>
+        </div>
+
+        <div class="settings-panel__custom-row">
+          <span class="settings-panel__sublabel">自定义色相</span>
+          <span class="settings-panel__subval">{{ hue }}°</span>
         </div>
         <div class="settings-panel__slider">
           <input
@@ -731,7 +798,7 @@ onBeforeUnmount(() => {
 }
 
 .navbar__bar.is-scrolled {
-  width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 4rem));
+  width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 2rem));
   background-color: color-mix(in srgb, var(--background-card) 82%, transparent);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px);
@@ -767,7 +834,7 @@ onBeforeUnmount(() => {
 
 .navbar__brand-text {
   font-size: 1.125rem;
-  color: light-dark(#000, #fff);
+  color: var(--text-default);
   transition: color 0.2s;
 }
 
@@ -805,7 +872,7 @@ onBeforeUnmount(() => {
 }
 
 .navbar__icon-btn {
-  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
+  color: color-mix(in srgb, var(--text-default) 84%, transparent);
 }
 
 .navbar__menu-btn {
@@ -1142,12 +1209,88 @@ onBeforeUnmount(() => {
 
 .settings-panel__value {
   margin-left: auto;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.375rem;
-  font-size: 0.8125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
-  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+  color: var(--text-default);
+  background: var(--background-surface);
+}
+
+.settings-panel__value-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.settings-panel__accents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem;
+  margin-bottom: 0.75rem;
+}
+
+.settings-panel__accent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  padding: 0.4rem 0.45rem;
+  border: 0;
+  border-radius: 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-default);
+  background: var(--btn-bg);
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.15s ease;
+
+  &:hover {
+    color: var(--primary);
+    background: var(--btn-hover-bg);
+    transform: translateY(-1px);
+  }
+
+  &.is-active {
+    color: var(--primary);
+    background: var(--btn-active-bg);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+}
+
+.settings-panel__accent-dot {
+  flex-shrink: 0;
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px light-dark(rgba(41, 52, 82, 0.15), rgba(255, 255, 255, 0.18));
+}
+
+.settings-panel__custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+}
+
+.settings-panel__sublabel {
+  color: color-mix(in srgb, var(--text-default) 65%, transparent);
+}
+
+.settings-panel__subval {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--text-default) 78%, transparent);
 }
 
 .settings-panel__reset {
@@ -1156,21 +1299,19 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 1.85rem;
   height: 1.85rem;
-  border: 1px solid var(--btn-border);
+  border: 0;
   border-radius: 999px;
   color: var(--text-default);
   background: var(--btn-bg);
   cursor: pointer;
   transition:
     color 0.22s ease,
-    border-color 0.22s ease,
     background-color 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
-    background: var(--background-card);
+    background: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 
@@ -1243,7 +1384,7 @@ onBeforeUnmount(() => {
 
 .settings-panel__seg-btn {
   padding: 0.28rem 0.7rem;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -1253,13 +1394,11 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition:
     color 0.22s ease,
-    border-color 0.22s ease,
     background-color 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover:not(.is-active) {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
     background: var(--background-card);
   }
 
@@ -1269,7 +1408,6 @@ onBeforeUnmount(() => {
 
   &.is-active {
     color: var(--primary);
-    border-color: var(--btn-active-border);
     background: var(--btn-active-bg);
   }
 }
@@ -1283,25 +1421,22 @@ onBeforeUnmount(() => {
 
 .settings-panel__ctrl-btn {
   padding: 0.4375rem 0.5rem;
-  border: 1px solid var(--btn-border);
+  border: 0;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text-default);
   background: var(--btn-bg);
-  box-shadow: var(--shadow-subtle);
   cursor: pointer;
   transition:
     color 0.22s ease,
-    border-color 0.22s ease,
     background-color 0.22s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover:not(:disabled) {
     color: var(--primary);
-    border-color: var(--btn-border-hover);
-    background: var(--background-card);
+    background: var(--btn-hover-bg);
     transform: translateY(-1px);
   }
 
@@ -1311,7 +1446,6 @@ onBeforeUnmount(() => {
 
   &.is-active {
     color: var(--primary);
-    border-color: var(--btn-active-border);
     background: var(--btn-active-bg);
   }
 

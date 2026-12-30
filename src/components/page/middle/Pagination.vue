@@ -101,17 +101,16 @@ function go(page: number) {
     min-width: 2.35rem;
     height: 2.35rem;
     padding: 0 0.72rem;
-    border: 1px solid var(--btn-border);
+    border: 0;
     border-radius: 999px;
     font-size: 0.84rem;
     font-weight: 600;
     color: var(--text-default);
-    background-color: var(--btn-bg);
+    background-color: var(--background-card);
     box-shadow: var(--shadow-subtle);
     cursor: pointer;
     transition:
       color 0.22s ease,
-      border-color 0.22s ease,
       background-color 0.22s ease,
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -122,8 +121,7 @@ function go(page: number) {
 
     &:hover:not(:disabled) {
       color: var(--primary);
-      border-color: var(--btn-border-hover);
-      background-color: var(--background-card);
+      background-color: var(--btn-hover-bg);
       transform: translateY(-1px);
     }
 
@@ -143,7 +141,6 @@ function go(page: number) {
 
     &.is-active {
       color: var(--primary);
-      border-color: var(--btn-active-border);
       background-color: var(--btn-active-bg);
     }
   }

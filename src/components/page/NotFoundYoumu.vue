@@ -842,25 +842,23 @@ onBeforeUnmount(() => {
   gap: 0.55rem;
   min-height: 2.6rem;
   padding: 0.48rem 1.05rem 0.48rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--text-default) 14%, transparent);
+  border: 0;
   border-radius: 999px;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-default);
-  background-color: color-mix(in srgb, var(--background-card) 72%, transparent);
+  background-color: var(--background-card);
   backdrop-filter: blur(10px);
-  box-shadow: var(--shadow-subtle);
+  box-shadow: var(--shadow-card);
   transition:
     color 0.25s ease,
-    border-color 0.25s ease,
     background-color 0.25s ease,
     box-shadow 0.25s ease,
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     color: var(--primary);
-    border-color: color-mix(in srgb, var(--primary) 42%, transparent);
-    background-color: var(--background-card);
+    background-color: var(--btn-hover-bg);
     transform: translateY(-1px);
 
     .youmu-404__home-path {

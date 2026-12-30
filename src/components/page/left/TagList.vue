@@ -66,8 +66,8 @@ function toggle(name: string) {
   .tag-list {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    padding: 1rem;
+    gap: 0.6rem;
+    padding: 1.05rem 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
     background-color: var(--background-card);
@@ -77,9 +77,10 @@ function toggle(name: string) {
   .tag-list__title {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    flex-shrink: 0;
+    gap: 0.42rem;
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.25;
     color: var(--text-default);
@@ -87,8 +88,8 @@ function toggle(name: string) {
     &::before {
       content: '';
       flex-shrink: 0;
-      width: 0.25rem;
-      height: 1rem;
+      width: 0.2rem;
+      height: 0.85rem;
       border-radius: 999px;
       background-color: var(--primary);
     }
@@ -98,12 +99,13 @@ function toggle(name: string) {
     display: flex;
     flex-wrap: wrap;
     flex-wrap: balance;
-    gap: 0.5rem;
+    align-content: flex-start;
+    gap: 0.38rem;
   }
 
   .tag-list__empty {
     width: 100%;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     text-align: center;
     color: var(--tips-default);
   }
@@ -111,31 +113,29 @@ function toggle(name: string) {
   .tag-list__item {
     display: inline-flex;
     align-items: center;
-    gap: 0.38rem;
-    min-height: 2.1rem;
-    padding: 0.32rem 0.78rem;
-    border: 1px solid var(--btn-border);
+    gap: 0.28rem;
+    min-height: 1.65rem;
+    padding: 0.2rem 0.6rem;
+    border: 0;
     border-radius: 999px;
-    font-size: 0.8125rem;
+    font-size: 0.74rem;
     font-weight: 500;
     color: var(--text-default);
     background-color: var(--btn-bg);
     cursor: pointer;
     transition:
       color 0.22s ease,
-      border-color 0.22s ease,
       background-color 0.22s ease,
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 
     @media (max-width: 640px) {
-      min-height: 2.25rem;
-      padding: 0.38rem 0.82rem;
+      min-height: 2rem;
+      padding: 0.3rem 0.72rem;
     }
 
     &:hover {
       color: var(--primary);
-      border-color: var(--btn-border-hover);
-      background-color: var(--background-card);
+      background-color: var(--btn-hover-bg);
       transform: translateY(-1px);
     }
 
@@ -145,7 +145,6 @@ function toggle(name: string) {
 
     &.is-active {
       color: var(--primary);
-      border-color: var(--btn-active-border);
       background-color: var(--btn-active-bg);
       font-weight: 600;
 
@@ -174,7 +173,7 @@ function toggle(name: string) {
   }
 
   .tag-list__count {
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     opacity: 0.56;
   }
 </style>

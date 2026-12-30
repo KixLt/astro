@@ -1,0 +1,24 @@
+---
+import cfg from 'blog.config'
+import LayoutRatioDemo from '@/components/page/LayoutRatioDemo.vue'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import { getSortedPosts } from '@/utils/post'
+
+const { base } = cfg.WebsiteSettings
+const posts = await getSortedPosts()
+const sample = posts[0]
+const sampleDate = sample
+  ? new Date(sample.date).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+  : '2026/06/18'
+---
+
+<BaseLayout title="内容宽度与弹性比例测试 Demo" description="交互对比 Fuwari、VitePress、AstroPaper、Starlight、Comeau 与当前 80% 布局在各 PC/超宽/移动分辨率下的阅读区占比">
+  <LayoutRatioDemo
+    client:load
+    base={base}
+    sampleTitle={sample?.title ?? '弹性布局下的内容宽度与阅读比例实测'}
+    sampleDate={sampleDate}
+    sampleCategory={sample?.category ?? '前端工程化'}
+    sampleTags={sample?.tags ?? ['前端', '布局', 'CSS']}
+  />
+</BaseLayout>

@@ -6,7 +6,7 @@ import PageLayout from '@/layouts/PageLayout.astro'
 const { base, text } = cfg.WebsiteSettings
 ---
 
-<PageLayout hideBanner title={text.notFoundTitle}>
+<PageLayout hideNav hideBanner hideFooter title={text.notFoundTitle}>
   <NotFoundYoumu
     client:load
     base={base}

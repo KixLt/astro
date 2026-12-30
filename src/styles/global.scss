@@ -64,14 +64,14 @@ body {
   border-radius: 0.65rem;
   font-size: 0.875rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--on-primary);
   background-color: var(--primary);
   box-shadow: var(--shadow-float);
   transform: translateY(-200%);
   transition: transform 0.15s ease;
 
   &:focus-visible {
-    color: #fff;
+    color: var(--on-primary);
     transform: translateY(0);
   }
 }
@@ -348,14 +348,14 @@ input[type='number'] {
     padding: 0.5em 1em;
     border-left: 4px solid var(--tips-default);
     border-radius: 0 0.5rem 0.5rem 0;
-    background-color: var(--background-active);
-    opacity: 0.9;
+    background-color: var(--background-surface);
+    opacity: 0.92;
   }
 
   code {
     padding: 0.15em 0.4em;
     border-radius: 0.25rem;
-    background-color: var(--background-active);
+    background-color: var(--background-surface);
     font-family: Consolas, 'Courier New', monospace;
     font-size: 0.9em;
     overflow-wrap: anywhere;
@@ -366,7 +366,7 @@ input[type='number'] {
     margin: 1em 0;
     padding: 1rem;
     border-radius: 0.5rem;
-    background-color: var(--background-active);
+    background-color: var(--background-surface);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
 
@@ -386,17 +386,17 @@ input[type='number'] {
 
   th, td {
     padding: 0.5em 0.75em;
-    border: 1px solid var(--background-active);
+    border: 1px solid var(--border-default);
   }
 
   th {
-    background-color: var(--background-active);
+    background-color: var(--background-surface);
   }
 
   hr {
     margin: 2em 0;
     border: none;
-    border-top: 1px solid var(--background-active);
+    border-top: 1px solid var(--border-default);
   }
 
   @media (max-width: 640px) {
@@ -482,7 +482,7 @@ input[type='number'] {
   justify-content: center;
   border: 0;
   background: none;
-  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
+  color: color-mix(in srgb, var(--text-default) 84%, transparent);
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
@@ -539,8 +539,8 @@ input[type='number'] {
   z-index: 50;
   pointer-events: auto;
   border-radius: 1rem;
-  color: light-dark(rgba(0, 0, 0, 0.75), rgba(255, 255, 255, 0.75));
-  background: light-dark(rgba(255, 255, 255, 0.88), rgba(28, 29, 40, 0.88));
+  color: var(--text-default);
+  background: color-mix(in srgb, var(--background-card) 92%, transparent);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -558,7 +558,7 @@ input[type='number'] {
 
 @media (max-width: 767.98px) {
   .mz-float-panel {
-    background: light-dark(rgba(255, 255, 255, 0.96), rgba(28, 29, 40, 0.96));
+    background: color-mix(in srgb, var(--background-card) 97%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }
@@ -617,10 +617,10 @@ input[type='number'] {
   will-change: transform;
   background: linear-gradient(
     90deg,
-    var(--tips-default, #38bdf8) 0%,
-    #818cf8 35%,
-    #ec4899 70%,
-    var(--tips-default, #38bdf8) 100%
+    var(--primary, #7aa2f7) 0%,
+    #bb9af7 35%,
+    #7dcfff 70%,
+    var(--primary, #7aa2f7) 100%
   );
   background-size: 200% 100%;
   transition: transform 0.08s linear;
@@ -644,13 +644,11 @@ input[type='number'] {
   }
 }
 
-/* ── 全站按钮统一交互令牌与延伸箭杆（方案 A · 原味 404 细框无辉光） ── */
+/* ── 全站按钮统一交互令牌与延伸箭杆（无边框色调表面区分） ── */
 :root {
-  --btn-border: color-mix(in srgb, var(--text-default) 14%, transparent);
-  --btn-border-hover: color-mix(in srgb, var(--primary) 46%, transparent);
-  --btn-bg: color-mix(in srgb, var(--background-card) 76%, transparent);
-  --btn-active-bg: color-mix(in srgb, var(--primary) 10%, var(--background-card));
-  --btn-active-border: var(--primary);
+  --btn-bg: var(--background-surface);
+  --btn-hover-bg: color-mix(in srgb, var(--primary) 13%, var(--background-surface));
+  --btn-active-bg: color-mix(in srgb, var(--primary) 20%, var(--background-surface));
 }
 
 .k-arrow {

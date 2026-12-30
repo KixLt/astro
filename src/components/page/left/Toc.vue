@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
         v-for="h in headings"
         :key="h.slug"
         class="toc__item"
-        :style="{ paddingLeft: `${Math.max(0, h.depth - 2) * 0.75}rem` }"
+        :style="{ paddingLeft: `${Math.max(0, h.depth - 2) * 0.55}rem` }"
       >
         <a
           class="toc__link"
@@ -94,7 +94,9 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
   .toc {
-    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    padding: 1.05rem 1rem;
     border-radius: var(--radius-large);
     color: var(--text-default);
     background-color: var(--background-card);
@@ -104,9 +106,10 @@ onBeforeUnmount(() => {
   .toc__title {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.65rem;
-    font-size: 0.9375rem;
+    flex-shrink: 0;
+    gap: 0.42rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.25;
     color: var(--text-default);
@@ -114,8 +117,8 @@ onBeforeUnmount(() => {
     &::before {
       content: '';
       flex-shrink: 0;
-      width: 0.25rem;
-      height: 1rem;
+      width: 0.2rem;
+      height: 0.85rem;
       border-radius: 999px;
       background-color: var(--primary);
     }
@@ -124,27 +127,21 @@ onBeforeUnmount(() => {
   .toc__list {
     display: flex;
     flex-flow: column nowrap;
-    gap: 0.25rem;
+    gap: 0.22rem;
     margin: 0;
     padding: 0;
     list-style: none;
-
-    @media (min-width: 1024px) {
-      max-height: calc(100dvh - 18rem);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
   }
 
   .toc__item {
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   .toc__link {
     display: block;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.375rem;
-    font-size: 0.875rem;
+    padding: 0.24rem 0.5rem;
+    border-radius: 0.45rem;
+    font-size: 0.78rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -158,12 +155,13 @@ onBeforeUnmount(() => {
     }
 
     &:hover {
-      color: var(--tips-default);
-      background-color: var(--background-active);
+      color: var(--primary);
+      background-color: var(--btn-hover-bg);
     }
 
     &.is-active {
-      color: var(--tips-default);
+      color: var(--primary);
+      background-color: var(--btn-active-bg);
       font-weight: 600;
     }
   }

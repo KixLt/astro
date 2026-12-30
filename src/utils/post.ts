@@ -3,6 +3,33 @@ import type { PostMeta, TaxonomyItem, YearPostGroup } from '@/types/post'
 import { getCollection } from 'astro:content'
 import { getCoverImage } from '@/utils/cover'
 
+const BLOG_CONTENT_PREFIX = 'src/content/blog/'
+
+/**
+ * 解析文章分类：
+ * - 若文章位于 src/content/blog/<文件夹>/<文章>.{md,mdx}（仅一级目录，不递归），
+ *   自动以该文件夹名作为分类，确保同一文件夹下文章归入同一分类；
+ * - 若位于 blog 根目录，则沿用 frontmatter 中的 category。
+ */
+export function getPostCategory(entry: CollectionEntry<'blog'>): string | undefined {
+  if (entry.filePath) {
+    const normalized = entry.filePath.replace(/\\/g, '/')
+    const idx = normalized.indexOf(BLOG_CONTENT_PREFIX)
+    if (idx !== -1) {
+      const rel = normalized.slice(idx + BLOG_CONTENT_PREFIX.length)
+      const parts = rel.split('/').filter(Boolean)
+      if (parts.length === 2)
+        return parts[0]
+    }
+  }
+
+  const idParts = entry.id.split('/').filter(Boolean)
+  if (idParts.length === 2)
+    return idParts[0]
+
+  return entry.data.category
+}
+
 /** 将 Content Collection 条目转换为可序列化的 PostMeta */
 export function toPostMeta(entry: CollectionEntry<'blog'>): PostMeta {
   const chars = (entry.body ?? '').replace(/\s+/g, '').length
@@ -13,7 +40,7 @@ export function toPostMeta(entry: CollectionEntry<'blog'>): PostMeta {
     date: entry.data.pubDate.toISOString(),
     updatedDate: entry.data.updatedDate?.toISOString(),
     tags: entry.data.tags,
-    category: entry.data.category,
+    category: getPostCategory(entry),
     cover: getCoverImage(entry),
     minutes: Math.max(1, Math.ceil(chars / 400)),
     words: chars,
